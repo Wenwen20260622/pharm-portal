@@ -1,0 +1,1941 @@
+<!DOCTYPE html>
+<html lang="zh-Hant-TW">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>藥劑部教學入口網站</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;500;700&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --brand: #0e5e63;
+    --brand-2: #157a78;
+    --brand-soft: #e3efed;
+    --accent: #c8742a;
+    --accent-soft: #f8ebdd;
+    --bg: #f4f2ec;
+    --paper: #ffffff;
+    --ink: #1f2a2c;
+    --muted: #5f6d6e;
+    --line: #e2ddd2;
+    --danger: #b3412f;
+    --ok: #2f7d4f;
+    --radius: 14px;
+    --shadow: 0 1px 2px rgba(31,42,44,.06), 0 6px 18px rgba(31,42,44,.06);
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; }
+  body {
+    font-family: "Noto Sans TC", "PingFang TC", "Microsoft JhengHei", sans-serif;
+    background: var(--bg); color: var(--ink); line-height: 1.6; font-size: 15px;
+  }
+  button, input, select, textarea { font: inherit; color: inherit; }
+  a { color: var(--brand); }
+  .hidden { display: none !important; }
+
+  /* ===== 頂部 ===== */
+  .demo-bar {
+    background: var(--accent); color: #fff; text-align: center; font-size: 13px; padding: 6px 12px;
+  }
+  .topbar {
+    background: var(--brand); color: #fff; position: sticky; top: 0; z-index: 20;
+  }
+  .topbar-inner {
+    max-width: 1180px; margin: 0 auto; padding: 12px 20px;
+    display: flex; align-items: center; gap: 16px; flex-wrap: wrap;
+  }
+  .brand { display: flex; align-items: center; gap: 12px; cursor: pointer; }
+  .brand-mark {
+    width: 40px; height: 40px; border-radius: 10px; background: #fff; color: var(--brand);
+    display: grid; place-items: center; font-weight: 700; font-size: 20px;
+  }
+  .brand-text small { display: block; font-size: 12px; opacity: .8; letter-spacing: .04em; }
+  .brand-text strong { font-size: 18px; letter-spacing: .02em; }
+  .top-actions { margin-left: auto; display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+  .who { font-size: 14px; margin-right: 4px; }
+  .who .chip { margin-left: 4px; }
+  .btn {
+    border: 1px solid transparent; border-radius: 999px; padding: 7px 16px; cursor: pointer;
+    background: var(--brand); color: #fff; font-size: 14px; white-space: nowrap;
+  }
+  .btn:hover { filter: brightness(1.08); }
+  .btn:disabled { opacity: .5; cursor: not-allowed; }
+  .btn-ghost { background: transparent; border-color: rgba(255,255,255,.5); color: #fff; }
+  .btn-ghost:hover { background: rgba(255,255,255,.12); }
+  .btn-line { background: #fff; color: var(--brand); border-color: var(--line); }
+  .btn-accent { background: var(--accent); }
+  .btn-danger { background: #fff; color: var(--danger); border-color: #e7c5bf; }
+  .btn-sm { padding: 4px 12px; font-size: 13px; }
+
+  .chip {
+    display: inline-block; font-size: 12px; padding: 1px 9px; border-radius: 999px;
+    background: var(--brand-soft); color: var(--brand); white-space: nowrap;
+  }
+  .topbar .chip { background: rgba(255,255,255,.18); color: #fff; }
+
+  main { max-width: 1180px; margin: 0 auto; padding: 24px 20px 64px; }
+
+  /* ===== 登入頁 ===== */
+  .login-wrap {
+    display: grid; grid-template-columns: 1.1fr 1fr; gap: 0; min-height: 520px;
+    background: var(--paper); border-radius: 20px; overflow: hidden; box-shadow: var(--shadow); margin-top: 24px;
+  }
+  .login-hero {
+    background: linear-gradient(160deg, var(--brand) 0%, var(--brand-2) 100%); color: #fff;
+    padding: 48px 44px; display: flex; flex-direction: column; gap: 18px;
+  }
+  .login-hero h1 { margin: 0; font-size: 30px; line-height: 1.35; }
+  .login-hero p { margin: 0; opacity: .9; }
+  .aud-list { display: grid; gap: 10px; margin-top: 8px; }
+  .aud {
+    display: flex; gap: 12px; align-items: flex-start; background: rgba(255,255,255,.1);
+    border-radius: 12px; padding: 12px 14px;
+  }
+  .aud b { display: block; }
+  .aud span { font-size: 13px; opacity: .85; }
+  .aud-dot { width: 10px; height: 10px; border-radius: 50%; background: var(--accent); margin-top: 8px; flex: none; }
+  .login-form { padding: 48px 44px; display: flex; flex-direction: column; justify-content: center; gap: 14px; }
+  .login-form h2 { margin: 0 0 4px; font-size: 22px; }
+  .login-form .sub { color: var(--muted); margin: 0 0 8px; font-size: 14px; }
+  .field { display: flex; flex-direction: column; gap: 6px; }
+  .field label { font-size: 14px; color: var(--muted); }
+  .input, select.input, textarea.input {
+    border: 1px solid var(--line); border-radius: 10px; padding: 10px 12px; background: #fff; width: 100%;
+  }
+  .input:focus { outline: 2px solid var(--brand-soft); border-color: var(--brand-2); }
+  .login-form .btn { padding: 11px; font-size: 15px; }
+  .err { color: var(--danger); font-size: 14px; min-height: 22px; }
+  .demo-hint { border-top: 1px dashed var(--line); padding-top: 12px; font-size: 13px; color: var(--muted); }
+  .demo-hint button { margin: 4px 6px 0 0; }
+
+  /* ===== 入口首頁 ===== */
+  .hero { display: flex; align-items: flex-end; justify-content: space-between; gap: 16px; flex-wrap: wrap; margin-bottom: 18px; }
+  .hero h1 { margin: 0; font-size: 26px; }
+  .hero p { margin: 4px 0 0; color: var(--muted); }
+  .sec-nav {
+    display: flex; gap: 8px; flex-wrap: wrap; padding: 10px 0 14px; position: sticky; top: 64px; z-index: 10;
+    background: var(--bg);
+  }
+  .sec-nav a {
+    text-decoration: none; background: var(--paper); border: 1px solid var(--line); color: var(--ink);
+    padding: 6px 14px; border-radius: 999px; font-size: 14px;
+  }
+  .sec-nav a:hover { border-color: var(--brand-2); color: var(--brand); }
+  .section { margin-top: 26px; scroll-margin-top: 130px; }
+  .section-head { display: flex; align-items: baseline; gap: 12px; margin-bottom: 12px; flex-wrap: wrap; }
+  .section-head .num { font-weight: 700; color: var(--accent); font-size: 14px; letter-spacing: .08em; }
+  .section-head h2 { margin: 0; font-size: 20px; }
+  .section-head p { margin: 0; color: var(--muted); font-size: 14px; }
+  .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(255px, 1fr)); gap: 14px; }
+  .card {
+    background: var(--paper); border: 1px solid var(--line); border-radius: var(--radius); padding: 16px 16px 14px;
+    display: flex; flex-direction: column; gap: 8px; text-decoration: none; color: inherit;
+    transition: transform .15s, box-shadow .15s, border-color .15s; min-height: 150px;
+  }
+  a.card:hover { transform: translateY(-2px); box-shadow: var(--shadow); border-color: var(--brand-2); }
+  .card h3 { margin: 0; font-size: 16px; line-height: 1.45; }
+  .card p { margin: 0; color: var(--muted); font-size: 13.5px; flex: 1; }
+  .card-top { display: flex; gap: 6px; flex-wrap: wrap; }
+  .card-foot { font-size: 13px; color: var(--brand); font-weight: 500; }
+  .card.building { background: #faf9f6; border-style: dashed; }
+  .card.building h3 { color: #4a5657; }
+  .card.building .card-foot { color: var(--muted); font-weight: 400; }
+  .badge { font-size: 12px; padding: 1px 8px; border-radius: 6px; white-space: nowrap; }
+  .b-公開 { background: #e4f1e8; color: #2f6b45; }
+  .b-登入 { background: #e3ebf6; color: #2d5487; }
+  .b-班級 { background: var(--accent-soft); color: #95531b; }
+  .b-建置中 { background: #eceae4; color: #6b6a63; }
+  .b-已上線 { background: #e4f1e8; color: #2f6b45; }
+  .empty { background: var(--paper); border-radius: var(--radius); padding: 32px; text-align: center; color: var(--muted); }
+  .footer { text-align: center; color: var(--muted); font-size: 13px; margin-top: 48px; }
+
+  /* ===== 管理後台 ===== */
+  .admin-head { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; margin-bottom: 14px; }
+  .admin-head h1 { margin: 0; font-size: 24px; }
+  .tabs { display: flex; gap: 4px; border-bottom: 1px solid var(--line); margin-bottom: 16px; flex-wrap: wrap; }
+  .tab {
+    background: none; border: none; padding: 10px 16px; cursor: pointer; color: var(--muted);
+    border-bottom: 3px solid transparent; font-size: 15px;
+  }
+  .tab.on { color: var(--brand); border-color: var(--brand); font-weight: 700; }
+  .panel { background: var(--paper); border-radius: var(--radius); box-shadow: var(--shadow); padding: 18px; }
+  .toolbar { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; margin-bottom: 12px; }
+  .toolbar .grow { flex: 1; }
+  .note { color: var(--muted); font-size: 13px; margin: 0 0 12px; }
+  .table-wrap { overflow-x: auto; }
+  table { border-collapse: collapse; width: 100%; font-size: 14px; }
+  th, td { text-align: left; padding: 9px 10px; border-bottom: 1px solid var(--line); vertical-align: middle; }
+  th { color: var(--muted); font-weight: 500; font-size: 13px; background: #faf8f3; white-space: nowrap; }
+  td.c, th.c { text-align: center; }
+  tr.group td { background: var(--brand-soft); color: var(--brand); font-weight: 700; }
+  input[type=checkbox] { width: 17px; height: 17px; accent-color: var(--brand); cursor: pointer; }
+  .muted { color: var(--muted); }
+  .off td:first-child { opacity: .55; }
+
+  /* ===== 對話框與提示 ===== */
+  .modal-bg {
+    position: fixed; inset: 0; background: rgba(20,30,32,.45); z-index: 50;
+    display: grid; place-items: center; padding: 16px;
+  }
+  .modal {
+    background: var(--paper); border-radius: 16px; width: min(560px, 100%); max-height: 90vh; overflow: auto;
+    padding: 22px 24px; box-shadow: 0 20px 50px rgba(0,0,0,.25);
+  }
+  .modal h2 { margin: 0 0 14px; font-size: 19px; }
+  .modal .field { margin-bottom: 12px; }
+  .modal-actions { display: flex; gap: 8px; justify-content: flex-end; margin-top: 16px; flex-wrap: wrap; }
+  .modal-actions .left { margin-right: auto; }
+  .checks { display: flex; gap: 14px; flex-wrap: wrap; }
+  .checks label { display: flex; align-items: center; gap: 6px; color: var(--ink); font-size: 14px; cursor: pointer; }
+  .radio-row { display: flex; gap: 16px; flex-wrap: wrap; }
+  .radio-row label { display: flex; gap: 6px; align-items: center; cursor: pointer; color: var(--ink); }
+  .toast {
+    position: fixed; left: 50%; bottom: 24px; transform: translateX(-50%); background: var(--ink); color: #fff;
+    padding: 10px 18px; border-radius: 10px; z-index: 60; font-size: 14px; box-shadow: var(--shadow);
+  }
+  .idle-warn {
+    position: fixed; right: 20px; bottom: 20px; background: var(--paper); border: 2px solid var(--accent);
+    border-radius: 12px; padding: 14px 16px; z-index: 60; box-shadow: var(--shadow); max-width: 300px;
+  }
+  .loading { text-align: center; padding: 60px; color: var(--muted); }
+
+  /* ===== 出勤系統 ===== */
+  .sub-h { font-size: 16px; margin: 22px 0 10px; }
+  .panel .field { margin-bottom: 12px; }
+  .tiles { display: grid; grid-template-columns: repeat(auto-fill, minmax(130px, 1fr)); gap: 10px; margin: 8px 0 6px; }
+  .tile { background: #faf8f3; border: 1px solid var(--line); border-radius: 12px; padding: 10px 14px; }
+  .tile span { display: block; font-size: 13px; color: var(--muted); }
+  .tile b { font-size: 24px; }
+  .tile.tone-bad b { color: var(--danger); }
+  .tile.tone-warn b { color: #a35a12; }
+  .tile.tone-leave b { color: #2d5487; }
+  .flag { display: inline-block; font-size: 12px; padding: 1px 8px; border-radius: 6px; margin: 1px 0; white-space: nowrap; }
+  .f-ok { background: #e4f1e8; color: #2f6b45; }
+  .f-bad { background: #f7e1dd; color: #a2392a; }
+  .f-warn { background: var(--accent-soft); color: #95531b; }
+  .f-leave { background: #e3ebf6; color: #2d5487; }
+  .f-plain { background: #eceae4; color: #6b6a63; }
+  .punch-top { display: flex; justify-content: space-between; align-items: center; gap: 16px; flex-wrap: wrap; margin-bottom: 14px; }
+  .clock { font-size: 52px; font-weight: 700; letter-spacing: .04em; font-variant-numeric: tabular-nums; line-height: 1.1; }
+  .today-sched { background: var(--brand-soft); border-radius: 12px; padding: 12px 18px; display: flex; flex-direction: column; min-width: 240px; }
+  .today-sched b { font-size: 18px; color: var(--brand); }
+  .ipbar { border-radius: 10px; padding: 10px 14px; font-size: 14px; margin-bottom: 14px; }
+  .ipbar.ok { background: #e4f1e8; color: #2f6b45; }
+  .ipbar.bad { background: #f7e1dd; color: #a2392a; }
+  .punch-btns { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
+  .punch-btn { border: 2px solid var(--brand); background: var(--brand); color: #fff; border-radius: 16px; padding: 18px; cursor: pointer;
+    display: flex; flex-direction: column; align-items: center; gap: 2px; }
+  .punch-btn.out { background: #fff; color: var(--brand); }
+  .punch-btn span { font-size: 18px; font-weight: 700; }
+  .punch-btn b { font-size: 30px; font-variant-numeric: tabular-nums; }
+  .punch-btn small { opacity: .8; }
+  .punch-btn:disabled { opacity: .45; cursor: not-allowed; }
+  .row-status { margin-top: 14px; }
+  .two-col { display: grid; grid-template-columns: 1fr 1fr; gap: 28px; }
+  .field-row { display: flex; gap: 12px; }
+  .field-row .field { flex: 1; }
+  .alert-box { border: 1px solid #efc9a3; background: #fdf5ec; border-radius: 12px; padding: 12px 16px; margin: 12px 0; font-size: 14px; display: grid; gap: 4px; }
+  .alert-title { font-weight: 700; color: #95531b; }
+  .link-btn { background: none; border: none; color: var(--brand); text-decoration: underline; cursor: pointer; padding: 0; font-weight: 500; }
+  .num-bad { color: var(--danger); font-weight: 700; }
+  .num-warn { color: #a35a12; font-weight: 700; }
+  .nowrap { white-space: nowrap; }
+  .stu-group { border: 1px solid var(--line); border-radius: 10px; padding: 8px 12px; margin-bottom: 8px; }
+  .stu-group .grp { display: flex; gap: 6px; align-items: center; margin-bottom: 6px; color: var(--ink); cursor: pointer; }
+  .inline-check { display: flex; gap: 8px; align-items: center; font-size: 14px; cursor: pointer; }
+  .ip-now { display: flex; align-items: center; gap: 12px; font-size: 28px; font-variant-numeric: tabular-nums; }
+  td .input { padding: 6px 8px; }
+
+  /* ===== 排班 ===== */
+  .seg { display: inline-flex; border: 1px solid var(--line); border-radius: 999px; overflow: hidden; }
+  .seg-btn { background: #fff; border: none; padding: 6px 14px; cursor: pointer; font-size: 14px; color: var(--muted); }
+  .seg-btn.on { background: var(--brand); color: #fff; }
+  .plan-msg { background: var(--brand-soft); border-radius: 10px; padding: 10px 14px; margin-bottom: 12px; font-size: 14px; }
+  .rot-table th, .rot-table td { border: 1px solid var(--line); }
+  .rot-table th { font-size: 12.5px; line-height: 1.35; }
+  .rot-date { white-space: nowrap; font-size: 13px; }
+  .rot-note { font-size: 13px; color: #a2392a; min-width: 120px; }
+  .rc { cursor: pointer; text-align: center; min-width: 72px; }
+  .rc:hover { background: var(--brand-soft); }
+  .rc-add { color: #c9c4b8; }
+  .hours-total td { background: #faf8f3; font-size: 14px; }
+  .ok-text { color: var(--ok); font-weight: 500; }
+  .bad-text { color: var(--danger); font-weight: 500; }
+  .span-label { text-align: center; font-weight: 700; background: #faf8f3; letter-spacing: .1em; }
+  .gchip { display: inline-block; font-size: 12.5px; padding: 1px 8px; border-radius: 6px; margin: 1px 2px; white-space: nowrap; }
+  .gall { background: #eceae4; color: #3f4a4b; }
+  .gt0 { background: #ece9fb; color: #4b3fa6; } .gt1 { background: #dff1ef; color: #0f6e63; }
+  .gt2 { background: #fbeadd; color: #9a4f12; } .gt3 { background: #f9e3ee; color: #963257; }
+  .gt4 { background: #e6f1dc; color: #3b6d11; } .gt5 { background: #e3ebf6; color: #2d5487; }
+  .gt6 { background: #f7e1dd; color: #a2392a; } .gt7 { background: #f6eecb; color: #7a5d06; }
+  .group-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: 10px; }
+  .group-card { border: 1px solid var(--line); border-radius: 12px; padding: 10px 12px; font-size: 14px; }
+  .group-head { display: flex; align-items: center; gap: 8px; margin-bottom: 6px; }
+  .grow { flex: 1; }
+  .day-list { display: grid; gap: 6px; }
+  .day-row { display: grid; grid-template-columns: 110px 1fr auto; gap: 12px; align-items: start; border: 1px solid var(--line); border-radius: 10px; padding: 8px 12px; font-size: 14px; }
+  .day-row.is-hol { background: #f6f8fc; }
+  .day-row.is-today { border-color: var(--brand-2); }
+  .day-date { font-weight: 500; }
+  .course-line { cursor: pointer; padding: 2px 0; }
+  .course-line:hover { color: var(--brand); }
+  .day-items { display: grid; gap: 6px; font-size: 14px; }
+  .pw-remind { background: var(--accent-soft); border-radius: 10px; padding: 10px 14px; margin-bottom: 14px; display: flex; gap: 12px; align-items: center; flex-wrap: wrap; font-size: 14px; }
+
+  @media (max-width: 820px) {
+    .day-row { grid-template-columns: 1fr; }
+    .two-col { grid-template-columns: 1fr; }
+    .clock { font-size: 40px; }
+    .login-wrap { grid-template-columns: 1fr; }
+    .login-form { order: -1; }
+    .login-hero, .login-form { padding: 28px 24px; }
+    .login-hero h1 { font-size: 24px; }
+    .sec-nav { top: 0; position: static; }
+    .who { width: 100%; }
+  }
+</style>
+</head>
+<body>
+
+<div id="demoBar" class="demo-bar hidden">展示模式（在電腦上直接打開檔案時）：資料只存在這個瀏覽器分頁，重新整理就會還原，不會影響正式資料。</div>
+
+<header class="topbar">
+  <div class="topbar-inner">
+    <div class="brand" id="brandHome">
+      <div class="brand-mark">藥</div>
+      <div class="brand-text">
+        <small>中國醫藥大學附設醫院 藥劑部</small>
+        <strong>藥劑部教學入口網站</strong>
+      </div>
+    </div>
+    <div class="top-actions" id="topActions"></div>
+  </div>
+</header>
+
+<main id="app"><div class="loading">載入中…</div></main>
+
+<div id="modalRoot"></div>
+<div id="toast" class="toast hidden"></div>
+<div id="idleWarn" class="idle-warn hidden"></div>
+
+<script>
+/* =========================================================
+ * 設定區
+ * API_URL：正式後台（Apps Script）網址。
+ * 在電腦上直接打開這個檔案（網址開頭是 file://）時，會自動改用展示模式，
+ * 需要同資料夾的 demo-backend.js，不會連到正式資料。放到 GitHub 網站上就會連正式後台。
+ * ========================================================= */
+const CONFIG = {
+  API_URL: 'https://script.google.com/macros/s/AKfycbz3c5hROElYEV6EXKu-TM3U_DSb-3-rdLWmJzrvnrlCyAbC1uYkDJJdclUmrOLgQ_8VHw/exec',
+  IDLE_MINUTES: 15,     // 閒置幾分鐘自動登出
+  WARN_SECONDS: 60      // 登出前幾秒跳出提醒
+};
+
+const DEMO = !CONFIG.API_URL || location.protocol === 'file:';
+const ROLES = ['實習生', '藥師', '老師', '管理者'];
+const ACCESS_TEXT = { '公開': '公開瀏覽', '登入': '需登入', '班級': '需加入班級' };
+
+const state = { token: null, user: null, portal: null, admin: null, adminTab: 'cards', cardFilter: '' };
+
+/* ===== 小工具 ===== */
+const $ = (sel) => document.querySelector(sel);
+const esc = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const safeUrl = (u) => /^(https?:\/\/|#)/i.test(u || '') ? u : '';
+
+function store(key, val) {
+  try {
+    if (val === undefined) return sessionStorage.getItem(key);
+    if (val === null) sessionStorage.removeItem(key); else sessionStorage.setItem(key, val);
+  } catch (e) { return null; }
+}
+
+let toastTimer;
+function toast(msg) {
+  const t = $('#toast');
+  t.textContent = msg; t.classList.remove('hidden');
+  clearTimeout(toastTimer); toastTimer = setTimeout(() => t.classList.add('hidden'), 2800);
+}
+
+/* ===== 與後端溝通 ===== */
+async function api(action, data = {}) {
+  const body = Object.assign({ action, token: state.token }, data);
+  let res;
+  if (DEMO) {
+    await new Promise((r) => setTimeout(r, 120));
+    res = JSON.parse(window.DemoGAS.doPost({ postData: { contents: JSON.stringify(body) } }).getContent());
+  } else {
+    const r = await fetch(CONFIG.API_URL, {
+      method: 'POST',
+      headers: { 'Content-Type': 'text/plain;charset=utf-8' }, // 避免跨網域預檢，Apps Script 才收得到
+      body: JSON.stringify(body)
+    });
+    res = await r.json();
+  }
+  if (!res.ok) {
+    if (res.error === 'SESSION_EXPIRED') { logoutLocal('登入已逾時，請重新登入'); throw new Error('登入已逾時'); }
+    if (res.error === 'MUST_CHANGE_PASSWORD') { showChangePassword(true); throw new Error('請先修改預設密碼'); }
+    throw new Error(res.error || '發生錯誤');
+  }
+  return res;
+}
+
+/* ===== 權限規則（與 Code.gs 的 canSee_ 相同）===== */
+function canSee(user, card) {
+  if (!user) return card.access === '公開';
+  const userRoles = user.roles || [];
+  if (userRoles.includes('管理者')) return true;
+  const roles = card.roles || [];
+  if (roles.length && !roles.some((r) => userRoles.includes(r))) return false;
+  if (card.access === '班級') return userRoles.includes('老師') || (card.classes || []).includes(user.className);
+  return true;
+}
+
+/* ===== 頂部按鈕 ===== */
+function renderTop(mode) {
+  const box = $('#topActions');
+  if (state.user) {
+    const roles = state.user.roles.map((r) => `<span class="chip">${esc(r)}</span>`).join('');
+    const isAdmin = state.user.roles.includes('管理者');
+    box.innerHTML = `
+      <span class="who">${esc(state.user.name)}${state.user.className ? '・' + esc(state.user.className) : ''}${roles}</span>
+      ${isAdmin ? (mode === 'admin'
+        ? '<button class="btn btn-ghost btn-sm" id="goPortal">回入口首頁</button>'
+        : '<button class="btn btn-accent btn-sm" id="goAdmin">管理後台</button>') : ''}
+      ${!isAdmin && (state.user.viewClasses || []).length ? '<button class="btn btn-accent btn-sm" id="goView">學生出勤</button>' : ''}
+      ${!isAdmin && (state.user.editClasses || []).length ? '<button class="btn btn-accent btn-sm" id="goPlan">排班管理</button>' : ''}
+      <button class="btn btn-ghost btn-sm" id="goPw">修改密碼</button>
+      <button class="btn btn-ghost btn-sm" id="goLogout">登出</button>`;
+    $('#goPw').onclick = () => showChangePassword(false);
+    $('#goLogout').onclick = logout;
+    if ($('#goAdmin')) $('#goAdmin').onclick = openAdmin;
+    if ($('#goPlan')) $('#goPlan').onclick = () => openAttendance('plan');
+    if ($('#goView')) $('#goView').onclick = () => openAttendance('today');
+    if ($('#goPortal')) $('#goPortal').onclick = loadPortal;
+  } else {
+    box.innerHTML = '';
+  }
+}
+
+/* ===== 登入頁 ===== */
+function renderLogin(msg) {
+  renderTop();
+  const demoHint = DEMO ? `
+    <div class="demo-hint">展示帳號（密碼都是 demo1234），點一下自動填入：<br>
+      <button type="button" class="btn btn-line btn-sm" data-acc="admin">管理者</button>
+      <button type="button" class="btn btn-line btn-sm" data-acc="intern">實習生</button>
+      <button type="button" class="btn btn-line btn-sm" data-acc="intern2">實習生 2</button>
+      <button type="button" class="btn btn-line btn-sm" data-acc="pharm">藥師</button>
+      <button type="button" class="btn btn-line btn-sm" data-acc="teacher">藥師兼老師</button>
+    </div>` : '';
+  $('#app').innerHTML = `
+    <div class="login-wrap">
+      <section class="login-hero">
+        <h1>藥劑部教學入口網站</h1>
+        <p>實習、訓練、評核與教學資源，一個帳號全部串起來。登入後會依你的身分顯示對應的專區。</p>
+        <div class="aud-list">
+          <div class="aud"><i class="aud-dot"></i><div><b>實習生</b><span>出缺勤、訓練進度、成績與練習資源</span></div></div>
+          <div class="aud"><i class="aud-dot"></i><div><b>藥師</b><span>新進藥師訓練、臨床查詢工具與教育課程</span></div></div>
+          <div class="aud"><i class="aud-dot"></i><div><b>老師</b><span>評分、審核與教學評核</span></div></div>
+          <div class="aud"><i class="aud-dot"></i><div><b>管理者</b><span>帳號、班級與每項工具的權限設定</span></div></div>
+        </div>
+      </section>
+      <form class="login-form" id="loginForm" autocomplete="on">
+        <h2>登入</h2>
+        <p class="sub">帳號由管理者建立，第一次登入需要修改密碼。</p>
+        <div class="field"><label for="acc">帳號</label><input class="input" id="acc" autocomplete="username" required></div>
+        <div class="field"><label for="pw">密碼</label><input class="input" id="pw" type="password" autocomplete="current-password" required></div>
+        <div class="err" id="loginErr">${esc(msg || '')}</div>
+        <button class="btn" type="submit" id="loginBtn">登入</button>
+        ${demoHint}
+      </form>
+    </div>`;
+  $('#loginForm').onsubmit = async (e) => {
+    e.preventDefault();
+    const btn = $('#loginBtn'); btn.disabled = true; btn.textContent = '登入中…';
+    try {
+      const res = await api('login', { account: $('#acc').value.trim(), password: $('#pw').value });
+      state.token = res.token; state.user = res.user;
+      store('token', res.token);
+      if (res.user.forceChange) { showChangePassword(true); return; }
+      loadPortal();
+    } catch (err) {
+      $('#loginErr').textContent = err.message;
+      btn.disabled = false; btn.textContent = '登入';
+    }
+  };
+  document.querySelectorAll('[data-acc]').forEach((b) => b.onclick = () => {
+    $('#acc').value = b.dataset.acc; $('#pw').value = 'demo1234';
+  });
+}
+
+/* ===== 入口首頁 ===== */
+async function loadPortal() {
+  renderTop();
+  $('#app').innerHTML = '<div class="loading">載入中…</div>';
+  try {
+    const res = await api('portal');
+    state.portal = res.portal;
+    if (res.user) state.user = res.user;
+    renderPortal();
+  } catch (err) {
+    if (!state.user) return;
+    $('#app').innerHTML = `<div class="empty">${esc(err.message)}</div>`;
+  }
+}
+
+function greeting() {
+  const h = new Date().getHours();
+  return h < 11 ? '早安' : h < 14 ? '午安' : h < 18 ? '午安' : '晚安';
+}
+
+function renderPortal() {
+  renderTop('portal');
+  const secs = state.portal.sections;
+  const total = secs.reduce((n, s) => n + s.cards.length, 0);
+  const online = secs.reduce((n, s) => n + s.cards.filter((c) => c.status === '已上線').length, 0);
+  const title = `${greeting()}，${esc(state.user.name)}`;
+  const sub = `目前有 ${total} 項工具開放給你，其中 ${online} 項已上線。`;
+  const nav = secs.map((s) => `<a href="#sec-${esc(s.id)}">${esc(s.name)}</a>`).join('');
+  const body = secs.length ? secs.map((s, i) => `
+    <section class="section" id="sec-${esc(s.id)}">
+      <div class="section-head">
+        <span class="num">${String(i + 1).padStart(2, '0')}</span>
+        <h2>${esc(s.name)}</h2>
+        <p>${esc(s.desc)}</p>
+      </div>
+      <div class="grid">${s.cards.map(cardHtml).join('')}</div>
+    </section>`).join('') : '<div class="empty">目前沒有開放給你的工具。</div>';
+  $('#app').innerHTML = `
+    <div class="hero"><div><h1>${title}</h1><p>${sub}</p></div></div>
+    ${state.user.mustChange ? '<div class="pw-remind">你目前使用的是預設密碼，建議修改成自己的密碼。<button class="btn btn-line btn-sm" id="pwRemind">修改密碼</button></div>' : ''}
+    <nav class="sec-nav">${nav}</nav>
+    ${body}
+    <div class="footer">中國醫藥大學附設醫院 藥劑部｜藥劑部教學入口網站</div>`;
+  if ($('#pwRemind')) $('#pwRemind').onclick = () => showChangePassword(false);
+  document.querySelectorAll('[data-view]').forEach((a) => a.onclick = (e) => {
+    e.preventDefault();
+    if (a.dataset.view === 'attendance') openAttendance(); else toast('這個功能還在建置中');
+  });
+}
+
+function cardHtml(c) {
+  const url = safeUrl(c.url);
+  const live = c.status === '已上線' && url;
+  const badges = `<span class="badge b-${esc(c.access)}">${esc(ACCESS_TEXT[c.access] || c.access)}</span>
+    ${live ? '' : '<span class="badge b-建置中">建置中</span>'}`;
+  const inner = `<div class="card-top">${badges}</div><h3>${esc(c.title)}</h3><p>${esc(c.desc)}</p>
+    <div class="card-foot">${live ? '開啟 →' : '即將推出'}</div>`;
+  if (live && url.charAt(0) === '#') return `<a class="card" href="${esc(url)}" data-view="${esc(url.slice(1))}">${inner}</a>`;
+  return live
+    ? `<a class="card" href="${esc(url)}" target="_blank" rel="noopener">${inner}</a>`
+    : `<div class="card building">${inner}</div>`;
+}
+
+/* ===== 修改密碼 ===== */
+function showChangePassword(forced) {
+  openModal(`
+    <h2>${forced ? '第一次登入，請設定新密碼' : '修改密碼'}</h2>
+    ${forced ? '<p class="note">為了帳號安全，請先把預設密碼改成你自己的密碼。</p>' : ''}
+    <div class="field"><label>目前密碼</label><input class="input" type="password" id="pwOld" autocomplete="current-password"></div>
+    <div class="field"><label>新密碼（至少 8 個字元）</label><input class="input" type="password" id="pwNew" autocomplete="new-password"></div>
+    <div class="field"><label>再輸入一次新密碼</label><input class="input" type="password" id="pwNew2" autocomplete="new-password"></div>
+    <div class="err" id="pwErr"></div>
+    <div class="modal-actions">
+      ${forced ? '<button class="btn btn-line left" id="pwOut">先登出</button>' : '<button class="btn btn-line" id="pwCancel">取消</button>'}
+      <button class="btn" id="pwSave">儲存</button>
+    </div>`, !forced);
+  if ($('#pwCancel')) $('#pwCancel').onclick = closeModal;
+  if ($('#pwOut')) $('#pwOut').onclick = () => { closeModal(); logout(); };
+  $('#pwSave').onclick = async () => {
+    const n1 = $('#pwNew').value, n2 = $('#pwNew2').value;
+    if (n1.length < 8) { $('#pwErr').textContent = '新密碼至少需要 8 個字元'; return; }
+    if (n1 !== n2) { $('#pwErr').textContent = '兩次輸入的新密碼不一樣'; return; }
+    try {
+      await api('changePassword', { oldPassword: $('#pwOld').value, newPassword: n1 });
+      state.user.mustChange = false;
+      closeModal(); toast('密碼已更新');
+      if (forced) loadPortal();
+    } catch (err) { $('#pwErr').textContent = err.message; }
+  };
+}
+
+/* ===== 登出 ===== */
+async function logout() {
+  try { if (state.token) await api('logout'); } catch (e) { /* 忽略 */ }
+  logoutLocal();
+}
+function logoutLocal(msg) {
+  state.token = null; state.user = null; state.admin = null;
+  store('token', null);
+  closeModal(); $('#idleWarn').classList.add('hidden');
+  renderLogin(msg);
+}
+
+/* ===== 閒置自動登出 ===== */
+let lastActive = Date.now();
+['click', 'keydown', 'mousemove', 'scroll', 'touchstart'].forEach((ev) =>
+  window.addEventListener(ev, () => { lastActive = Date.now(); if (!$('#idleWarn').classList.contains('hidden')) $('#idleWarn').classList.add('hidden'); }, { passive: true }));
+setInterval(() => {
+  if (!state.user) return;
+  const idle = (Date.now() - lastActive) / 1000;
+  const limit = CONFIG.IDLE_MINUTES * 60;
+  if (idle >= limit) { logout().then(() => $('#loginErr') && ($('#loginErr').textContent = '閒置過久，已自動登出')); return; }
+  if (idle >= limit - CONFIG.WARN_SECONDS) {
+    const w = $('#idleWarn');
+    w.innerHTML = `<b>即將自動登出</b><br><span class="muted">${Math.ceil(limit - idle)} 秒後會自動登出，動一下滑鼠或按任意鍵即可繼續使用。</span>`;
+    w.classList.remove('hidden');
+  }
+}, 1000);
+
+/* ===== 對話框 ===== */
+function openModal(html, closable = true) {
+  $('#modalRoot').innerHTML = `<div class="modal-bg" id="modalBg"><div class="modal">${html}</div></div>`;
+  if (closable) $('#modalBg').onclick = (e) => { if (e.target.id === 'modalBg') closeModal(); };
+}
+function closeModal() { $('#modalRoot').innerHTML = ''; }
+
+/* =========================================================
+ * 管理後台
+ * ========================================================= */
+async function openAdmin() {
+  renderTop('admin');
+  $('#app').innerHTML = '<div class="loading">載入後台資料…</div>';
+  try {
+    state.admin = await api('adminData');
+    renderAdmin();
+  } catch (err) { $('#app').innerHTML = `<div class="empty">${esc(err.message)}</div>`; }
+}
+
+function renderAdmin() {
+  renderTop('admin');
+  const t = state.adminTab;
+  const tabs = [['cards', '工具卡片與權限'], ['users', '使用者帳號'], ['classes', '班級設定']]
+    .map(([k, v]) => `<button class="tab ${t === k ? 'on' : ''}" data-tab="${k}">${v}</button>`).join('');
+  $('#app').innerHTML = `
+    <div class="admin-head"><h1>管理後台</h1></div>
+    <div class="tabs">${tabs}</div>
+    <div class="panel" id="adminPanel"></div>`;
+  document.querySelectorAll('[data-tab]').forEach((b) => b.onclick = () => { state.adminTab = b.dataset.tab; renderAdmin(); });
+  if (t === 'cards') renderCardsAdmin();
+  if (t === 'users') renderUsersAdmin();
+  if (t === 'classes') renderClassesAdmin();
+}
+
+function applyAdmin(res) {
+  state.admin = res;
+  renderAdmin();
+}
+
+/* ----- 工具卡片 ----- */
+function renderCardsAdmin() {
+  const A = state.admin;
+  const opts = ['<option value="">全部分區</option>'].concat(A.sections.map((s) =>
+    `<option value="${esc(s.id)}" ${state.cardFilter === s.id ? 'selected' : ''}>${esc(s.name)}</option>`)).join('');
+  const rows = A.sections.filter((s) => !state.cardFilter || s.id === state.cardFilter).map((s) => {
+    const cards = A.cards.filter((c) => c.section === s.id);
+    if (!cards.length) return '';
+    return `<tr class="group"><td colspan="9">${esc(s.name)}</td></tr>` + cards.map((c) => `
+      <tr class="${c.status === '已上線' ? '' : 'off'}">
+        <td>${esc(c.title)}</td>
+        <td><span class="badge b-${esc(c.access)}">${esc(ACCESS_TEXT[c.access])}</span></td>
+        ${ROLES.map((r) => `<td class="c"><input type="checkbox" data-card="${esc(c.id)}" data-role="${esc(r)}" ${c.roles.includes(r) ? 'checked' : ''} aria-label="${esc(r)}"></td>`).join('')}
+        <td>${c.access === '班級' ? (c.classes.length ? c.classes.map(esc).join('、') : '<span class="muted">未勾選</span>') : '<span class="muted">不限</span>'}</td>
+        <td><span class="badge b-${esc(c.status)}">${esc(c.status)}</span></td>
+        <td><button class="btn btn-line btn-sm" data-edit-card="${esc(c.id)}">編輯</button></td>
+      </tr>`).join('');
+  }).join('');
+  $('#adminPanel').innerHTML = `
+    <div class="toolbar">
+      <select class="input" id="secFilter" style="max-width:220px">${opts}</select>
+      <span class="grow"></span>
+      <button class="btn" id="addCard">新增工具卡片</button>
+    </div>
+    <p class="note">勾選「對象角色」決定誰看得到這張卡片，勾選後立即儲存；全部不勾代表所有登入者都看得到。管理者永遠看得到全部。「需加入班級」的卡片，另外要在編輯畫面勾選開放的班級，老師不受班級限制。</p>
+    <div class="table-wrap"><table>
+      <thead><tr><th>工具名稱</th><th>權限</th>${ROLES.map((r) => `<th class="c">${r}</th>`).join('')}<th>開放班級</th><th>狀態</th><th></th></tr></thead>
+      <tbody>${rows || '<tr><td colspan="9" class="muted">沒有卡片</td></tr>'}</tbody>
+    </table></div>`;
+  $('#secFilter').onchange = (e) => { state.cardFilter = e.target.value; renderCardsAdmin(); };
+  $('#addCard').onclick = () => editCard(null);
+  document.querySelectorAll('[data-edit-card]').forEach((b) => b.onclick = () => editCard(b.dataset.editCard));
+  document.querySelectorAll('[data-card][data-role]').forEach((cb) => cb.onchange = async () => {
+    const c = JSON.parse(JSON.stringify(state.admin.cards.find((x) => x.id === cb.dataset.card)));
+    c.roles = cb.checked ? c.roles.concat(cb.dataset.role) : c.roles.filter((r) => r !== cb.dataset.role);
+    cb.disabled = true;
+    try { applyAdmin(await api('saveCard', { card: c })); toast('已更新「' + c.title + '」的對象'); }
+    catch (err) { toast(err.message); cb.checked = !cb.checked; cb.disabled = false; }
+  });
+}
+
+function editCard(id) {
+  const A = state.admin;
+  const c = id ? A.cards.find((x) => x.id === id) : {
+    id: '', section: state.cardFilter || A.sections[0].id, title: '', desc: '', url: '', access: '登入',
+    roles: [], classes: [], status: '建置中', order: (A.cards.length + 1) * 10
+  };
+  const classNames = A.classes.map((k) => k.name);
+  openModal(`
+    <h2>${id ? '編輯工具卡片' : '新增工具卡片'}</h2>
+    <div class="field"><label>標題</label><input class="input" id="cTitle" value="${esc(c.title)}"></div>
+    <div class="field"><label>說明</label><textarea class="input" id="cDesc" rows="2">${esc(c.desc)}</textarea></div>
+    <div class="field"><label>網址（上線後填入；入口網站內建功能用 # 開頭，例如 #attendance）</label><input class="input" id="cUrl" value="${esc(c.url)}" placeholder="https://"></div>
+    <div class="field"><label>分區</label><select class="input" id="cSec">${A.sections.map((s) => `<option value="${esc(s.id)}" ${s.id === c.section ? 'selected' : ''}>${esc(s.name)}</option>`).join('')}</select></div>
+    <div class="field"><label>權限</label><div class="radio-row">
+      ${['公開', '登入', '班級'].map((a) => `<label><input type="radio" name="cAcc" value="${a}" ${c.access === a ? 'checked' : ''}>${ACCESS_TEXT[a]}</label>`).join('')}
+    </div></div>
+    <div class="field"><label>對象角色（不勾 = 所有登入者）</label><div class="checks">
+      ${ROLES.map((r) => `<label><input type="checkbox" name="cRole" value="${r}" ${c.roles.includes(r) ? 'checked' : ''}>${r}</label>`).join('')}
+    </div></div>
+    <div class="field" id="cClassBox"><label>開放班級（權限為「需加入班級」時使用）</label><div class="checks">
+      ${classNames.length ? classNames.map((n) => `<label><input type="checkbox" name="cClass" value="${esc(n)}" ${c.classes.includes(n) ? 'checked' : ''}>${esc(n)}</label>`).join('') : '<span class="muted">尚未建立班級</span>'}
+    </div></div>
+    <div class="field"><label>狀態</label><div class="radio-row">
+      ${['已上線', '建置中'].map((s) => `<label><input type="radio" name="cStatus" value="${s}" ${c.status === s ? 'checked' : ''}>${s}</label>`).join('')}
+    </div></div>
+    <div class="field"><label>排序（數字小的在前）</label><input class="input" id="cOrder" type="number" value="${esc(c.order)}"></div>
+    <div class="err" id="cErr"></div>
+    <div class="modal-actions">
+      ${id ? '<button class="btn btn-danger left" id="cDel">刪除</button>' : ''}
+      <button class="btn btn-line" id="cCancel">取消</button>
+      <button class="btn" id="cSave">儲存</button>
+    </div>`);
+  const syncClassBox = () => {
+    const acc = document.querySelector('input[name=cAcc]:checked').value;
+    $('#cClassBox').style.opacity = acc === '班級' ? 1 : .45;
+  };
+  document.querySelectorAll('input[name=cAcc]').forEach((r) => r.onchange = syncClassBox);
+  syncClassBox();
+  $('#cCancel').onclick = closeModal;
+  if ($('#cDel')) $('#cDel').onclick = async () => {
+    if (!confirmInline('cDel', '確定刪除？')) return;
+    try { applyAdmin(await api('deleteCard', { id })); closeModal(); toast('已刪除'); } catch (err) { $('#cErr').textContent = err.message; }
+  };
+  $('#cSave').onclick = async () => {
+    const card = {
+      id: c.id, title: $('#cTitle').value.trim(), desc: $('#cDesc').value.trim(), url: $('#cUrl').value.trim(),
+      section: $('#cSec').value, access: document.querySelector('input[name=cAcc]:checked').value,
+      roles: [...document.querySelectorAll('input[name=cRole]:checked')].map((x) => x.value),
+      classes: [...document.querySelectorAll('input[name=cClass]:checked')].map((x) => x.value),
+      status: document.querySelector('input[name=cStatus]:checked').value, order: Number($('#cOrder').value) || 0
+    };
+    if (!card.title) { $('#cErr').textContent = '請輸入標題'; return; }
+    if (card.status === '已上線' && !safeUrl(card.url)) { $('#cErr').textContent = '已上線的卡片需要填入以 https:// 開頭的網址（入口網站內建功能用 # 開頭，例如 #attendance）'; return; }
+    $('#cSave').disabled = true;
+    try { applyAdmin(await api('saveCard', { card })); closeModal(); toast('已儲存'); }
+    catch (err) { $('#cErr').textContent = err.message; $('#cSave').disabled = false; }
+  };
+}
+
+// 不用瀏覽器內建的確認視窗，改成按第二次才執行
+function confirmInline(btnId, text) {
+  const b = $('#' + btnId);
+  if (b.dataset.armed) return true;
+  const orig = b.textContent;
+  b.dataset.armed = '1'; b.textContent = text;
+  setTimeout(() => { if (b) { delete b.dataset.armed; b.textContent = orig; } }, 3000);
+  return false;
+}
+
+/* ----- 使用者 ----- */
+function renderUsersAdmin() {
+  const A = state.admin;
+  const f = state.userFilter || '';
+  const shown = A.users.filter((u) => !f || (f === '__staff' ? !u.className : u.className === f));
+  const rows = shown.map((u) => `
+    <tr class="${u.status === '啟用' ? '' : 'off'}">
+      <td>${esc(u.account)}</td><td>${esc(u.name)}</td>
+      <td>${u.roles.map((r) => `<span class="chip">${esc(r)}</span>`).join(' ')}</td>
+      <td>${esc(u.className) || '<span class="muted">無</span>'}</td>
+      <td>${esc(u.status)}${u.mustChange ? ' <span class="muted">（預設密碼）</span>' : ''}${(u.editClasses || []).length ? `<br><span class="muted">可排班：${u.editClasses.map(esc).join('、')}</span>` : ''}${(u.viewClasses || []).length ? `<br><span class="muted">可查看出勤：${u.viewClasses.map(esc).join('、')}</span>` : ''}</td>
+      <td class="muted">${esc(u.lastLogin) || '尚未登入'}</td>
+      <td><button class="btn btn-line btn-sm" data-edit-user="${esc(u.account)}">編輯</button></td>
+    </tr>`).join('');
+  $('#adminPanel').innerHTML = `
+    <div class="toolbar">
+      <select class="input" id="userFilter" style="max-width:200px"><option value="">全部帳號（${A.users.length}）</option>
+        ${A.classes.map((k) => `<option value="${esc(k.name)}" ${f === k.name ? 'selected' : ''}>${esc(k.name)}</option>`).join('')}
+        <option value="__staff" ${f === '__staff' ? 'selected' : ''}>非實習生（藥師、老師、管理者）</option></select>
+      <span class="grow note" style="margin:0">顯示 ${shown.length} 個帳號。一個人可以勾選多個角色。</span>
+      <button class="btn btn-line" id="userTpl">下載名單範本</button>
+      <button class="btn btn-line" id="userImport">上傳 Excel 名單</button>
+      <button class="btn" id="addUser">新增帳號</button></div>
+    <input type="file" id="userFile" accept=".xlsx,.xls,.csv" class="hidden">
+    <div class="table-wrap"><table>
+      <thead><tr><th>帳號</th><th>姓名</th><th>角色</th><th>班級</th><th>狀態</th><th>最後登入</th><th></th></tr></thead>
+      <tbody>${rows}</tbody></table></div>`;
+  $('#addUser').onclick = () => editUser(null);
+  $('#userFilter').onchange = (e) => { state.userFilter = e.target.value; renderUsersAdmin(); };
+  $('#userTpl').onclick = () => {
+    const k = A.classes[A.classes.length - 1];
+    const csv = '\ufeff帳號,姓名,角色,班級\n' + `S1150001,王小明,實習生,${k ? k.name : '進階實習 115-1'}\nS1150002,李小華,實習生,${k ? k.name : '進階實習 115-1'}\nP12345,陳藥師,藥師,\nT23456,林老師,藥師、老師,\n`;
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(new Blob([csv], { type: 'text/csv;charset=utf-8' }));
+    a.download = '帳號名單範本.csv'; a.click();
+    setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+  };
+  $('#userImport').onclick = () => $('#userFile').click();
+  $('#userFile').onchange = (e) => { if (e.target.files[0]) importUsers(e.target.files[0]); e.target.value = ''; };
+  document.querySelectorAll('[data-edit-user]').forEach((b) => b.onclick = () => editUser(b.dataset.editUser));
+}
+
+async function importUsers(file) {
+  try {
+    await loadSheetJS();
+    const wb = XLSX.read(await file.arrayBuffer(), { type: 'array' });
+    const raw = XLSX.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]], { raw: false, defval: '' });
+    const pick = (o, keys) => { for (const k of keys) if (o[k] !== undefined && String(o[k]).trim() !== '') return String(o[k]).trim(); return ''; };
+    const rows = raw.map((o) => ({
+      account: pick(o, ['帳號', '學號', '員工代號', 'account']), name: pick(o, ['姓名', 'name']),
+      roles: pick(o, ['角色', 'roles']) || '實習生', className: pick(o, ['班級', 'className'])
+    })).filter((x) => x.account || x.name);
+    if (!rows.length) { toast('檔案裡沒有讀到名單，請確認第一列是「帳號、姓名、角色、班級」'); return; }
+    const exists = new Set(state.admin.users.map((u) => u.account));
+    const dup = rows.filter((x) => exists.has(x.account)).length;
+    openModal(`
+      <h2>匯入帳號名單</h2>
+      <p class="note">從「${esc(file.name)}」讀到 ${rows.length} 筆，其中 ${rows.length - dup} 筆是新帳號${dup ? `、${dup} 筆帳號已經存在` : ''}。以下是前 10 筆：</p>
+      <div class="table-wrap"><table><thead><tr><th>帳號</th><th>姓名</th><th>角色</th><th>班級</th><th></th></tr></thead>
+      <tbody>${rows.slice(0, 10).map((x) => `<tr><td>${esc(x.account)}</td><td>${esc(x.name)}</td><td>${esc(x.roles)}</td><td>${esc(x.className)}</td><td>${exists.has(x.account) ? '<span class="flag f-warn">已存在</span>' : '<span class="flag f-ok">新帳號</span>'}</td></tr>`).join('')}</tbody></table></div>
+      ${dup ? '<label class="inline-check" style="margin-top:12px"><input type="checkbox" id="impUpd"> 已存在的帳號，用名單更新姓名、角色、班級（不勾則略過，密碼都不會變）</label>' : ''}
+      <p class="note" style="margin-top:12px">新帳號的密碼預設和帳號相同，例如帳號 S1150001 的密碼就是 S1150001。實習生和藥師登入後會看到建議改密碼的提醒；老師和管理者第一次登入必須先改。</p>
+      <div class="err" id="impErr" style="white-space:pre-line"></div>
+      <div class="modal-actions"><button class="btn btn-line" id="impCancel">取消</button><button class="btn" id="impSave">確認匯入</button></div>`);
+    $('#impCancel').onclick = closeModal;
+    $('#impSave').onclick = async () => {
+      $('#impSave').disabled = true;
+      try {
+        const res = await api('importUsers', { rows, updateExisting: !!($('#impUpd') && $('#impUpd').checked) });
+        const n = res.imported;
+        closeModal(); applyAdmin(res);
+        toast(`匯入完成：新增 ${n.added} 個${n.updated ? '，更新 ' + n.updated + ' 個' : ''}${n.skipped ? '，略過 ' + n.skipped + ' 個已存在' : ''}`);
+      } catch (err) { $('#impErr').textContent = err.message; $('#impSave').disabled = false; }
+    };
+  } catch (err) { toast(err.message); }
+}
+
+function editUser(account) {
+  const A = state.admin;
+  const u = account ? A.users.find((x) => x.account === account) : { account: '', name: '', roles: ['實習生'], className: '', status: '啟用' };
+  const classOpts = ['<option value="">無（非實習生）</option>'].concat(A.classes.map((k) =>
+    `<option value="${esc(k.name)}" ${u.className === k.name ? 'selected' : ''}>${esc(k.name)}</option>`)).join('');
+  openModal(`
+    <h2>${account ? '編輯帳號' : '新增帳號'}</h2>
+    <div class="field"><label>帳號（員工編號或學號）</label><input class="input" id="uAcc" value="${esc(u.account)}" ${account ? 'disabled' : ''}></div>
+    <div class="field"><label>姓名</label><input class="input" id="uName" value="${esc(u.name)}"></div>
+    <div class="field"><label>角色（可複選）</label><div class="checks">
+      ${ROLES.map((r) => `<label><input type="checkbox" name="uRole" value="${r}" ${u.roles.includes(r) ? 'checked' : ''}>${r}</label>`).join('')}
+    </div></div>
+    <div class="field"><label>班級（實習類別加梯次，實習生才需要）</label><select class="input" id="uClass">${classOpts}</select></div>
+    <div class="field"><label>狀態</label><div class="radio-row">
+      ${['啟用', '停用'].map((s) => `<label><input type="radio" name="uStatus" value="${s}" ${u.status === s ? 'checked' : ''}>${s}</label>`).join('')}
+    </div></div>
+    <div class="field"><label>可編輯班表的班級（排班權限，管理者不用勾）</label><div class="checks">
+      ${A.classes.map((k) => `<label><input type="checkbox" name="uEdit" value="${esc(k.name)}" ${(u.editClasses || []).includes(k.name) ? 'checked' : ''}>${esc(k.name)}</label>`).join('')}
+    </div></div>
+    <div class="field"><label>可查看出勤的班級（老師用；只能看今日總覽、每日班表、出勤紀錄、請假紀錄，不能修改）</label><div class="checks">
+      ${A.classes.map((k) => `<label><input type="checkbox" name="uView" value="${esc(k.name)}" ${(u.viewClasses || []).includes(k.name) ? 'checked' : ''}>${esc(k.name)}</label>`).join('')}
+    </div></div>
+    ${account
+      ? `<div class="field"><label>重設密碼（留空白則不變更）</label><div class="field-row"><input class="input" id="uPw" type="text" placeholder="輸入新密碼"><button class="btn btn-line" type="button" id="uPwDefault" style="flex:none">重設為預設密碼（與帳號相同）</button></div></div>`
+      : `<div class="field"><label>初始密碼（留空白 = 與帳號相同）</label><input class="input" id="uPw" type="text" placeholder="留空白則與帳號相同"></div>`}
+    <div class="err" id="uErr"></div>
+    <div class="modal-actions">
+      ${account && account !== state.user.account ? '<button class="btn btn-danger left" id="uDel">刪除</button>' : ''}
+      <button class="btn btn-line" id="uCancel">取消</button>
+      <button class="btn" id="uSave">儲存</button>
+    </div>`);
+  $('#uCancel').onclick = closeModal;
+  if ($('#uPwDefault')) $('#uPwDefault').onclick = async () => {
+    try { applyAdmin(await api('resetPassword', { account, newPassword: '' })); closeModal(); toast('已重設為預設密碼（與帳號相同）'); } catch (err) { $('#uErr').textContent = err.message; }
+  };
+  if ($('#uDel')) $('#uDel').onclick = async () => {
+    if (!confirmInline('uDel', '確定刪除？')) return;
+    try { applyAdmin(await api('deleteUser', { account })); closeModal(); toast('已刪除帳號'); } catch (err) { $('#uErr').textContent = err.message; }
+  };
+  $('#uSave').onclick = async () => {
+    const user = {
+      account: account || $('#uAcc').value.trim(), name: $('#uName').value.trim(),
+      roles: [...document.querySelectorAll('input[name=uRole]:checked')].map((x) => x.value),
+      className: $('#uClass').value, status: document.querySelector('input[name=uStatus]:checked').value,
+      editClasses: [...document.querySelectorAll('input[name=uEdit]:checked')].map((x) => x.value),
+      viewClasses: [...document.querySelectorAll('input[name=uView]:checked')].map((x) => x.value)
+    };
+    const pw = $('#uPw').value.trim();
+    if (!user.account || !user.name) { $('#uErr').textContent = '請輸入帳號與姓名'; return; }
+    if (!user.roles.length) { $('#uErr').textContent = '請至少勾選一個角色'; return; }
+    $('#uSave').disabled = true;
+    try {
+      let res = await api('saveUser', { user, isNew: !account, initialPassword: pw });
+      if (account && pw) res = await api('resetPassword', { account, newPassword: pw });
+      applyAdmin(res); closeModal(); toast('已儲存');
+    } catch (err) { $('#uErr').textContent = err.message; $('#uSave').disabled = false; }
+  };
+}
+
+/* ----- 班級 ----- */
+function renderClassesAdmin() {
+  const list = state.admin.classes.map((k) => ({ program: k.program, cohort: k.cohort, start: k.start || '', end: k.end || '', requiredHours: k.requiredHours || '', active: k.active !== '否' }));
+  const draw = () => {
+    $('#adminPanel').innerHTML = `
+      <p class="note">班級 = 實習類別加梯次，例如「進階實習 115-1」。初階實習是五年制，進階實習是六年制。實習起訖日會用在批次排班，選班級時自動帶入日期。</p>
+      <div class="table-wrap"><table>
+        <thead><tr><th>實習類別</th><th>梯次</th><th>班級名稱</th><th>實習開始日</th><th>實習結束日</th><th>應修時數</th><th class="c">使用中</th><th></th></tr></thead>
+        <tbody>${list.map((k, i) => `
+          <tr>
+            <td><select class="input" data-i="${i}" data-f="program">${['初階實習', '進階實習'].map((p) => `<option ${k.program === p ? 'selected' : ''}>${p}</option>`).join('')}</select></td>
+            <td><input class="input" data-i="${i}" data-f="cohort" value="${esc(k.cohort)}" placeholder="例：115-1"></td>
+            <td>${esc(k.program + ' ' + k.cohort)}</td>
+            <td><input class="input" type="date" data-i="${i}" data-f="start" value="${esc(k.start)}"></td>
+            <td><input class="input" type="date" data-i="${i}" data-f="end" value="${esc(k.end)}"></td>
+            <td><input class="input" type="number" min="0" data-i="${i}" data-f="requiredHours" value="${esc(k.requiredHours)}" style="width:90px"></td>
+            <td class="c"><input type="checkbox" data-i="${i}" data-f="active" ${k.active ? 'checked' : ''}></td>
+            <td><button class="btn btn-danger btn-sm" data-rm="${i}">移除</button></td>
+          </tr>`).join('')}</tbody>
+      </table></div>
+      <div class="toolbar" style="margin-top:12px"><button class="btn btn-line" id="addClass">新增班級</button><span class="grow"></span><button class="btn" id="saveClasses">儲存班級設定</button></div>`;
+    document.querySelectorAll('[data-f]').forEach((el) => el.onchange = () => {
+      const k = list[Number(el.dataset.i)];
+      k[el.dataset.f] = el.type === 'checkbox' ? el.checked : el.value.trim();
+      draw();
+    });
+    document.querySelectorAll('[data-rm]').forEach((b) => b.onclick = () => { list.splice(Number(b.dataset.rm), 1); draw(); });
+    $('#addClass').onclick = () => { list.push({ program: '初階實習', cohort: '', start: '', end: '', requiredHours: '', active: true }); draw(); };
+    $('#saveClasses').onclick = async () => {
+      if (list.some((k) => !k.cohort)) { toast('請填寫每一列的梯次'); return; }
+      try { applyAdmin(await api('saveClasses', { classes: list })); toast('班級設定已儲存'); } catch (err) { toast(err.message); }
+    };
+  };
+  draw();
+}
+
+/* =========================================================
+ * 實習生出勤系統（畫面）
+ * ========================================================= */
+const att = { tab: null, ip: null, ipAt: 0, month: null, sched: null, recAccount: null };
+const hasRole = (r) => !!(state.user && state.user.roles.includes(r));
+// 老師查看出勤：帳號有勾「可查看出勤」的班級，但不是管理者 → 只能看
+const isViewer = () => !!(state.user && !state.user.roles.includes('管理者') && (state.user.viewClasses || []).length);
+const readOnly = () => !hasRole('管理者');
+const tpeDate = () => new Date().toLocaleDateString('sv-SE', { timeZone: 'Asia/Taipei' });
+const WEEK = ['日', '一', '二', '三', '四', '五', '六'];
+const dayLabel = (d) => { const t = new Date(d + 'T00:00:00Z'); return `${t.getUTCMonth() + 1}/${t.getUTCDate()}（${WEEK[t.getUTCDay()]}）`; };
+const hm = (t) => String(t || '').slice(0, 5);
+
+function flagsHtml(flags) {
+  const cls = (f) => ['正常'].includes(f) ? 'f-ok' : ['缺勤', '未打卡'].includes(f) ? 'f-bad'
+    : ['遲到', '早退', '未打下班卡', '無排班出勤'].includes(f) ? 'f-warn' : f.includes('請假') ? 'f-leave' : 'f-plain';
+  return (flags || []).map((f) => `<span class="flag ${cls(f)}">${esc(f)}</span>`).join(' ');
+}
+
+async function getIp(force) {
+  if (!force && att.ip !== null && Date.now() - att.ipAt < 300000) return att.ip;
+  try {
+    const r = await fetch('https://api.ipify.org?format=json', { cache: 'no-store' });
+    att.ip = (await r.json()).ip || '';
+  } catch (e) { att.ip = DEMO ? '203.0.113.10' : ''; }
+  att.ipAt = Date.now();
+  return att.ip;
+}
+
+function openAttendance(tab) {
+  if (!state.user) return;
+  const admin = hasRole('管理者');
+  const planner = (state.user.editClasses || []).length > 0;
+  if (!admin && !hasRole('實習生') && !planner && !isViewer()) { toast('出勤系統目前只開放實習生與管理者'); return; }
+  att.tab = tab || (admin ? 'today' : hasRole('實習生') ? 'punch' : isViewer() ? 'today' : 'plan');
+  renderAttendance();
+}
+
+function renderAttendance() {
+  renderTop('portal');
+  const admin = hasRole('管理者');
+  const staff = !admin && !hasRole('實習生');
+  const planner = (state.user.editClasses || []).length > 0;
+  const tabs = admin
+    ? [['today', '今日總覽'], ['plan', '排班'], ['schedule', '每日班表'], ['records', '出勤紀錄與補打卡'], ['leaves', '請假審核'], ['settings', '打卡設定']]
+    : staff ? [].concat(isViewer() ? [['today', '今日總覽'], ['schedule', '每日班表'], ['records', '出勤紀錄'], ['leaves', '請假紀錄']] : [], planner ? [['plan', '排班']] : [])
+      : [['punch', '打卡'], ['leave', '請假'], ['records', '出勤紀錄']];
+  $('#app').innerHTML = `
+    <div class="admin-head"><button class="btn btn-line btn-sm" id="attBack">← 回入口首頁</button><h1>實習生出缺勤管理系統</h1></div>
+    <div class="tabs">${tabs.map(([k, v]) => `<button class="tab ${att.tab === k ? 'on' : ''}" data-att="${k}">${v}</button>`).join('')}</div>
+    ${!admin && isViewer() && att.tab !== 'plan' ? `<p class="note">你可以查看 ${state.user.viewClasses.map(esc).join('、')} 的出勤資料（只能看，不能修改）。</p>` : ''}
+    <div class="panel" id="attPanel"><div class="loading">載入中…</div></div>`;
+  $('#attBack').onclick = loadPortal;
+  document.querySelectorAll('[data-att]').forEach((b) => b.onclick = () => { att.tab = b.dataset.att; renderAttendance(); });
+  const fn = {
+    punch: attPunch, leave: attLeave, records: (admin || isViewer()) ? attAdminRecords : attMyRecords,
+    today: attToday, schedule: attSchedule, leaves: attLeaves, settings: attSettings, plan: attPlan
+  }[att.tab];
+  fn().catch((err) => { if ($('#attPanel')) $('#attPanel').innerHTML = `<div class="empty">${esc(err.message)}</div>`; });
+}
+const P = () => $('#attPanel');
+
+function tiles(items) {
+  return `<div class="tiles">${items.map(([label, val, tone]) =>
+    `<div class="tile ${tone || ''}"><span>${esc(label)}</span><b>${val == null ? '－' : esc(val)}</b></div>`).join('')}</div>`;
+}
+
+/* ----- 實習生：打卡 ----- */
+async function attPunch(prefetched) {
+  const ip = await getIp();
+  const h = prefetched || await api('att.home', { ip });
+  if (!P()) return;
+  const d = h.day, s = h.summary;
+  const ipBox = !h.ip.ip
+    ? `<div class="ipbar bad">查不到這台電腦的 IP，可能是網路擋住了查詢服務。請換一台指定電腦，或聯絡管理者。</div>`
+    : h.ip.allowed
+      ? `<div class="ipbar ok">目前位置可以打卡（IP ${esc(h.ip.ip)}${h.ip.label ? '・' + esc(h.ip.label) : ''}）</div>`
+      : `<div class="ipbar bad">目前 IP（${esc(h.ip.ip)}）不在允許打卡範圍，僅可請假與查詢紀錄。</div>`;
+  const can = h.ip.allowed && !!h.ip.ip;
+  P().innerHTML = `
+    <div class="punch-top">
+      <div><div class="clock" id="attClock"></div><div class="muted" id="attDate"></div></div>
+      <div class="today-sched">
+        ${d.start ? `<span class="muted">今日班表</span><b>${esc(d.station || '未填站別')}</b><span>${esc(d.expStart)}～${esc(d.expEnd)}${d.expStart !== d.start || d.expEnd !== d.end ? `<span class="muted">（原 ${esc(d.start)}～${esc(d.end)}）</span>` : ''}</span>`
+          : `<span class="muted">今日班表</span><b>今天沒有排班</b><span class="muted">${d.leave ? esc(d.leave) : '如有疑問請聯絡管理者'}</span>`}
+      </div>
+    </div>
+    ${ipBox}
+    <div class="punch-btns">
+      <button class="punch-btn" id="pIn" ${can && !d.inTime ? '' : 'disabled'}>
+        <span>上班打卡</span><b>${d.inTime ? hm(d.inTime) : '－－:－－'}</b><small>${d.inTime ? '已打卡' : '尚未打卡'}</small></button>
+      <button class="punch-btn out" id="pOut" ${can && d.inTime ? '' : 'disabled'}>
+        <span>${d.outTime ? '更新下班打卡' : '下班打卡'}</span><b>${d.outTime ? hm(d.outTime) : '－－:－－'}</b><small>${d.outTime ? '以最後一次為準' : d.inTime ? '尚未打卡' : '請先打上班卡'}</small></button>
+    </div>
+    <div class="row-status"><span class="muted">今日狀態</span> ${flagsHtml(d.flags)}</div>
+    ${h.extras && (h.extras.courses.length || h.extras.events.length) ? `<h3 class="sub-h">今天的課程與活動</h3><div class="day-items">
+      ${h.extras.events.map((e) => `<div><span class="flag ${evTone(e.type)}">${esc(e.type)}</span> ${e.startTime ? esc(e.startTime) + '～' + esc(e.endTime) + ' ' : ''}${esc(e.title)}${e.location ? '<span class="muted">・' + esc(e.location) + '</span>' : ''}</div>`).join('')}
+      ${h.extras.courses.map((c) => `<div><b>${esc(c.startTime)}～${esc(c.endTime)}</b> ${esc(c.title)}<span class="muted">${c.teacher ? '・' + esc(c.teacher) : ''}${c.location ? '・' + esc(c.location) : ''}</span></div>`).join('')}
+      </div>${h.extras.courses.length ? '<p class="note">其餘時間為自修。</p>' : ''}` : ''}
+    <h3 class="sub-h">本月出勤快覽</h3>
+    ${tiles([['應出勤天數', s.scheduled], ['已出勤', s.present], ['請假天數', s.leave, 'tone-leave'], ['缺勤', s.absent, s.absent ? 'tone-bad' : ''],
+      ['遲到', s.late, s.late ? 'tone-warn' : ''], ['出勤率', s.rate == null ? null : s.rate + '%']])}
+    ${h.pendingLeaves ? `<p class="note">你有 ${h.pendingLeaves} 張假單等待審核。</p>` : ''}`;
+  tickClock();
+  const go = async (kind) => {
+    const b = $(kind === 'in' ? '#pIn' : '#pOut'); b.disabled = true;
+    try {
+      const res = await api('att.punch', { kind, ip: await getIp(true) });
+      toast((kind === 'in' ? '上班' : '下班') + '打卡成功 ' + hm(kind === 'in' ? res.day.inTime : res.day.outTime));
+      attPunch(res);
+    } catch (err) { toast(err.message); b.disabled = false; }
+  };
+  $('#pIn').onclick = () => go('in');
+  $('#pOut').onclick = () => go('out');
+}
+
+function tickClock() {
+  const c = $('#attClock');
+  if (!c) return;
+  const now = new Date();
+  c.textContent = now.toLocaleTimeString('zh-TW', { timeZone: 'Asia/Taipei', hour12: false });
+  const dd = $('#attDate');
+  if (dd) dd.textContent = now.toLocaleDateString('zh-TW', { timeZone: 'Asia/Taipei', year: 'numeric', month: 'long', day: 'numeric', weekday: 'long' });
+}
+setInterval(tickClock, 1000);
+
+/* ----- 實習生：請假 ----- */
+async function attLeave(prefetched) {
+  const res = prefetched || await api('att.myLeaves');
+  if (!P()) return;
+  const today = tpeDate();
+  P().innerHTML = `
+    <div class="two-col">
+      <div>
+        <h3 class="sub-h" style="margin-top:0">申請請假</h3>
+        <div class="field"><label>假別</label><select class="input" id="lvType">${res.types.map((t) => `<option>${t}</option>`).join('')}</select></div>
+        <div class="field-row">
+          <div class="field"><label>開始日期</label><input class="input" type="date" id="lvStart" value="${today}"></div>
+          <div class="field"><label>結束日期</label><input class="input" type="date" id="lvEnd" value="${today}"></div>
+        </div>
+        <div class="field"><label>時段（半天假只能請單一天）</label><div class="radio-row">
+          ${['整天', '上午', '下午'].map((p, i) => `<label><input type="radio" name="lvPeriod" value="${p}" ${i ? '' : 'checked'}>${p === '整天' ? '整天' : p + '半天'}</label>`).join('')}
+        </div></div>
+        <div class="field"><label>原因</label><textarea class="input" id="lvReason" rows="2"></textarea></div>
+        <div class="field"><label>補班日期（選填，核准後系統會自動排班）</label><input class="input" type="date" id="lvMakeup"></div>
+        <div class="err" id="lvErr"></div>
+        <button class="btn" id="lvSubmit">送出假單</button>
+      </div>
+      <div>
+        <h3 class="sub-h" style="margin-top:0">我的假單</h3>
+        ${res.leaves.length ? `<div class="table-wrap"><table>
+          <thead><tr><th>日期</th><th>假別</th><th>狀態</th><th></th></tr></thead>
+          <tbody>${res.leaves.map((l) => `<tr>
+            <td>${esc(l.startDate)}${l.endDate !== l.startDate ? ' 至 ' + esc(l.endDate) : ''}<br><span class="muted">${esc(l.period)}${l.makeupDate ? '・補班 ' + esc(l.makeupDate) : ''}</span></td>
+            <td>${esc(l.type)}<br><span class="muted">${esc(l.reason)}</span></td>
+            <td>${leaveBadge(l.status)}${l.rejectReason ? `<br><span class="muted">${esc(l.rejectReason)}</span>` : ''}</td>
+            <td>${l.status === '待審核' ? `<button class="btn btn-danger btn-sm" data-cancel="${esc(l.id)}">取消</button>` : ''}</td></tr>`).join('')}</tbody></table></div>`
+          : '<p class="muted">目前沒有假單。</p>'}
+      </div>
+    </div>`;
+  const sync = () => { if ($('#lvEnd').value < $('#lvStart').value) $('#lvEnd').value = $('#lvStart').value; };
+  $('#lvStart').onchange = sync;
+  $('#lvSubmit').onclick = async () => {
+    const leave = {
+      type: $('#lvType').value, startDate: $('#lvStart').value, endDate: $('#lvEnd').value,
+      period: document.querySelector('input[name=lvPeriod]:checked').value, reason: $('#lvReason').value.trim(), makeupDate: $('#lvMakeup').value
+    };
+    $('#lvSubmit').disabled = true;
+    try { const r = await api('att.applyLeave', { leave }); toast('假單已送出，等待管理者審核'); attLeave(r); }
+    catch (err) { $('#lvErr').textContent = err.message; $('#lvSubmit').disabled = false; }
+  };
+  document.querySelectorAll('[data-cancel]').forEach((b) => b.onclick = async () => {
+    try { const r = await api('att.cancelLeave', { id: b.dataset.cancel }); toast('已取消假單'); attLeave(r); } catch (err) { toast(err.message); }
+  });
+}
+
+function leaveBadge(s) {
+  const c = s === '核准' ? 'f-ok' : s === '駁回' ? 'f-bad' : s === '待審核' ? 'f-warn' : 'f-plain';
+  return `<span class="flag ${c}">${esc(s)}</span>`;
+}
+
+/* ----- 出勤紀錄表（實習生與管理者共用）----- */
+function recordsTable(days, withFix) {
+  if (!days.length) return '<p class="muted">這個月沒有排班或打卡紀錄。</p>';
+  return `<div class="table-wrap"><table>
+    <thead><tr><th>日期</th><th>站別</th><th>應到～應退</th><th>上班</th><th>下班</th><th>狀態</th><th>備註</th>${withFix ? '<th></th>' : ''}</tr></thead>
+    <tbody>${days.map((d) => `<tr>
+      <td>${dayLabel(d.date)}</td><td>${esc(d.station)}</td>
+      <td>${d.expStart ? esc(d.expStart) + '～' + esc(d.expEnd) : '<span class="muted">－</span>'}</td>
+      <td>${esc(hm(d.inTime)) || '<span class="muted">－</span>'}</td><td>${esc(hm(d.outTime)) || '<span class="muted">－</span>'}</td>
+      <td>${flagsHtml(d.flags)}</td><td class="muted">${esc(d.leave)}${d.leave && d.note ? '・' : ''}${esc(d.note)}</td>
+      ${withFix ? `<td>${d.flags.includes('已排班') ? '' : `<button class="btn btn-line btn-sm" data-fix="${esc(d.date)}">補登</button>`}</td>` : ''}
+    </tr>`).join('')}</tbody></table></div>`;
+}
+
+function monthPicker(id, val) {
+  return `<input class="input" type="month" id="${id}" value="${esc(val)}" style="max-width:180px">`;
+}
+
+async function attMyRecords() {
+  att.month = att.month || tpeDate().slice(0, 7);
+  const r = await api('att.myRecords', { month: att.month });
+  if (!P()) return;
+  const s = r.summary;
+  P().innerHTML = `
+    <div class="toolbar">${monthPicker('recMonth', r.month)}</div>
+    ${tiles([['應出勤天數', s.scheduled], ['已出勤', s.present], ['請假天數', s.leave, 'tone-leave'], ['缺勤', s.absent, s.absent ? 'tone-bad' : ''],
+      ['遲到', s.late, s.late ? 'tone-warn' : ''], ['早退', s.early, s.early ? 'tone-warn' : ''], ['未打下班卡', s.noOut, s.noOut ? 'tone-warn' : ''],
+      ['出勤率', s.rate == null ? null : s.rate + '%']])}
+    ${recordsTable(r.days, false)}`;
+  $('#recMonth').onchange = (e) => { att.month = e.target.value; attMyRecords(); };
+}
+
+/* ----- 管理者：今日總覽 ----- */
+async function attToday(prefetched) {
+  const t = prefetched || await api('att.adminToday');
+  if (!P()) return;
+  att.todayData = t; att.todayAt = Date.now();
+  const cls = att.todayClass || '';
+  const inCls = (x) => !cls || (x.className || '未分班') === cls;
+  const list = t.list.filter(inCls);
+  const has = (d, f) => d.flags.includes(f);
+  const classes = t.classes || [];
+  const picked = classes.filter((k) => !cls || k.name === cls);
+  const c = {
+    students: picked.reduce((n, k) => n + k.students, 0),
+    scheduled: list.filter((d) => d.start || has(d, '請假')).length,
+    present: list.filter((d) => d.inTime).length,
+    leave: list.filter((d) => has(d, '請假') || has(d, '上午請假') || has(d, '下午請假')).length,
+    notIn: list.filter((d) => has(d, '未打卡')).length,
+    pending: picked.reduce((n, k) => n + k.pending, 0)
+  };
+  const items = t.alertItems || { lateMany: [], noOutYesterday: [] };
+  const alert = (label, arr) => arr.length ? `<div><b>${label}：</b>${arr.map(esc).join('、')}</div>` : '';
+  const alerts = alert('尚未打上班卡', list.filter((d) => has(d, '未打卡')).map((d) => d.name)) +
+    alert('今日遲到', list.filter((d) => has(d, '遲到')).map((d) => d.name)) +
+    alert('昨日未打下班卡', items.noOutYesterday.filter(inCls).map((x) => x.text)) +
+    alert('本月遲到 3 次以上', items.lateMany.filter(inCls).map((x) => x.text));
+  P().innerHTML = `
+    <div class="toolbar">
+      <div class="seg">${[['', '全部']].concat(classes.map((k) => [k.name, k.name])).map(([v, label]) =>
+        `<button class="seg-btn ${cls === v ? 'on' : ''}" data-tcls="${esc(v)}">${esc(label)}</button>`).join('')}</div>
+      <span class="grow"></span>
+      <span class="muted">${esc(t.today)}・${esc(t.now)} 更新，停留在此頁每 5 分鐘自動更新</span>
+      <button class="btn btn-line btn-sm" id="todayRefresh">重新整理</button>
+    </div>
+    ${tiles([['實習生人數', c.students], ['今日排班', c.scheduled], ['已到', c.present], ['請假', c.leave, 'tone-leave'],
+      ['未打卡', c.notIn, c.notIn ? 'tone-bad' : ''], ['待審假單', c.pending, c.pending ? 'tone-warn' : '']])}
+    ${alerts ? `<div class="alert-box"><div class="alert-title">異常提醒</div>${alerts}</div>` : ''}
+    <h3 class="sub-h">今日出勤</h3>
+    ${list.length ? `<div class="table-wrap"><table>
+      <thead><tr><th>姓名</th><th>班級</th><th>站別</th><th>應到～應退</th><th>上班</th><th>下班</th><th>狀態</th></tr></thead>
+      <tbody>${list.map((d) => `<tr><td>${esc(d.name)}</td><td>${esc(d.className)}</td><td>${esc(d.station)}</td>
+        <td>${d.expStart ? esc(d.expStart) + '～' + esc(d.expEnd) : '－'}</td><td>${esc(hm(d.inTime)) || '－'}</td><td>${esc(hm(d.outTime)) || '－'}</td>
+        <td>${flagsHtml(d.flags)}</td></tr>`).join('')}</tbody></table></div>` : '<p class="muted">今天沒有實習生排班。</p>'}`;
+  document.querySelectorAll('[data-tcls]').forEach((b) => b.onclick = () => { att.todayClass = b.dataset.tcls; attToday(att.todayData); });
+  $('#todayRefresh').onclick = () => { $('#todayRefresh').disabled = true; attToday().catch((err) => toast(err.message)); };
+}
+// 停留在今日總覽時，每 5 分鐘自動更新
+setInterval(() => {
+  if (att.tab === 'today' && $('#todayRefresh') && Date.now() - (att.todayAt || 0) >= 5 * 60 * 1000 && !$('#modalRoot').innerHTML) {
+    attToday().catch(() => {});
+  }
+}, 30000);
+
+/* ----- 管理者：班表 ----- */
+async function attSchedule() {
+  att.month = att.month || tpeDate().slice(0, 7);
+  const r = await api('att.schedules', { month: att.month });
+  att.sched = r;
+  if (!P()) return;
+  const classes = [...new Set(r.students.map((s) => s.className).filter(Boolean))];
+  P().innerHTML = `
+    <div class="toolbar">
+      ${monthPicker('schMonth', r.month)}
+      <select class="input" id="schClass" style="max-width:180px"><option value="">全部班級</option>${classes.map((c) => `<option>${esc(c)}</option>`).join('')}</select>
+      <select class="input" id="schStu" style="max-width:180px"><option value="">全部實習生</option>${r.students.map((s) => `<option value="${esc(s.account)}">${esc(s.name)}</option>`).join('')}</select>
+      <span class="grow"></span>
+      ${readOnly() ? '' : `<button class="btn btn-line" id="schTpl">下載匯入範本</button>
+      <button class="btn btn-line" id="schImport">匯入 Excel</button>
+      <button class="btn" id="schBatch">批次排班</button>`}
+    </div>
+    <input type="file" id="schFile" accept=".xlsx,.xls,.csv" class="hidden">
+    <p class="note">同一位實習生同一天只會有一筆班表。也可以直接在 Google 試算表的「班表」工作表貼上資料。</p>
+    <div id="schTable"></div>`;
+  const draw = () => {
+    const cls = $('#schClass').value, stu = $('#schStu').value;
+    const rows = r.schedules.filter((x) => (!cls || x.className === cls) && (!stu || x.account === stu));
+    $('#schTable').innerHTML = rows.length ? `
+      <div class="toolbar"><span class="muted">共 ${rows.length} 筆</span><span class="grow"></span>${readOnly() ? '' : '<button class="btn btn-danger btn-sm" id="schDel">刪除勾選的班表</button>'}</div>
+      <div class="table-wrap"><table>
+        <thead><tr>${readOnly() ? '' : '<th class="c"><input type="checkbox" id="schAll" aria-label="全選"></th>'}<th>日期</th><th>姓名</th><th>班級</th><th>站別</th><th>時間</th><th>來源</th></tr></thead>
+        <tbody>${rows.map((x) => `<tr>${readOnly() ? '' : `<td class="c"><input type="checkbox" class="schChk" value="${esc(x.id)}" aria-label="選取"></td>`}
+          <td>${dayLabel(x.date)}</td><td>${esc(x.name)}</td><td>${esc(x.className)}</td><td>${esc(x.station)}</td>
+          <td>${esc(x.start)}～${esc(x.end)}</td><td class="muted">${esc(x.source)}${x.note ? '・' + esc(x.note) : ''}</td></tr>`).join('')}</tbody>
+      </table></div>` : '<p class="muted">這個月還沒有班表。</p>';
+    if ($('#schAll')) $('#schAll').onchange = (e) => document.querySelectorAll('.schChk').forEach((c) => c.checked = e.target.checked);
+    if ($('#schDel')) $('#schDel').onclick = async () => {
+      const ids = [...document.querySelectorAll('.schChk:checked')].map((c) => c.value);
+      if (!ids.length) { toast('請先勾選要刪除的班表'); return; }
+      if (!confirmInline('schDel', `確定刪除 ${ids.length} 筆？`)) return;
+      try { const d = await api('att.deleteSchedules', { ids }); toast(`已刪除 ${d.deleted} 筆`); attSchedule(); } catch (err) { toast(err.message); }
+    };
+  };
+  draw();
+  $('#schClass').onchange = draw; $('#schStu').onchange = draw;
+  $('#schMonth').onchange = (e) => { att.month = e.target.value; attSchedule(); };
+  if ($('#schBatch')) {
+    $('#schBatch').onclick = batchSchedule;
+    $('#schTpl').onclick = downloadTemplate;
+    $('#schImport').onclick = () => $('#schFile').click();
+  }
+  $('#schFile').onchange = (e) => { if (e.target.files[0]) importSchedule(e.target.files[0]); e.target.value = ''; };
+}
+
+function batchSchedule() {
+  const r = att.sched;
+  const byClass = {};
+  r.students.forEach((s) => { (byClass[s.className || '未分班'] = byClass[s.className || '未分班'] || []).push(s); });
+  const st = r.stations.filter((s) => s.active !== '否');
+  const [y, m] = r.month.split('-').map(Number);
+  const lastDay = new Date(Date.UTC(y, m, 0)).getUTCDate();
+  openModal(`
+    <h2>批次排班</h2>
+    <div class="field"><label>實習生</label>
+      ${Object.keys(byClass).map((c) => `<div class="stu-group"><label class="grp"><input type="checkbox" data-grp="${esc(c)}"> <b>${esc(c)}</b>（全選）</label>
+        ${(() => { const k = (r.classes || []).find((x) => x.name === c); return k && k.start ? `<div class="muted" style="font-size:13px;margin-bottom:4px">實習期間 ${esc(k.start)} 至 ${esc(k.end)}</div>` : ''; })()}
+        <div class="checks">${byClass[c].map((s) => `<label><input type="checkbox" name="bStu" data-cls="${esc(c)}" value="${esc(s.account)}">${esc(s.name)}</label>`).join('')}</div></div>`).join('') || '<span class="muted">尚無實習生帳號</span>'}
+    </div>
+    <div class="field-row">
+      <div class="field"><label>開始日期</label><input class="input" type="date" id="bFrom" value="${r.month}-01"></div>
+      <div class="field"><label>結束日期</label><input class="input" type="date" id="bTo" value="${r.month}-${String(lastDay).padStart(2, '0')}"></div>
+    </div>
+    <div class="field"><label>星期</label><div class="checks">
+      ${[1, 2, 3, 4, 5, 6, 0].map((w) => `<label><input type="checkbox" name="bDow" value="${w}" ${w >= 1 && w <= 5 ? 'checked' : ''}>${WEEK[w]}</label>`).join('')}
+    </div></div>
+    <div class="field"><label>站別</label><select class="input" id="bSt">${st.map((s) => `<option value="${esc(s.name)}" data-s="${esc(s.start)}" data-e="${esc(s.end)}">${esc(s.name)}</option>`).join('')}<option value="">（不指定）</option></select></div>
+    <div class="field-row">
+      <div class="field"><label>上班時間</label><input class="input" type="time" id="bStart" value="${esc(st[0] ? st[0].start : '08:00')}"></div>
+      <div class="field"><label>下班時間</label><input class="input" type="time" id="bEnd" value="${esc(st[0] ? st[0].end : '17:00')}"></div>
+    </div>
+    <label class="inline-check"><input type="checkbox" id="bOver"> 已有班表的日期直接覆蓋（不勾則略過已排班的日期）</label>
+    <p class="note" id="bCount"></p>
+    <div class="err" id="bErr"></div>
+    <div class="modal-actions"><button class="btn btn-line" id="bCancel">取消</button><button class="btn" id="bSave">建立班表</button></div>`);
+  const dates = () => {
+    const from = $('#bFrom').value, to = $('#bTo').value;
+    const dows = [...document.querySelectorAll('input[name=bDow]:checked')].map((x) => Number(x.value));
+    const out = [];
+    if (!from || !to || from > to) return out;
+    for (let t = new Date(from + 'T00:00:00Z'); t <= new Date(to + 'T00:00:00Z') && out.length < 400; t = new Date(t.getTime() + 864e5)) {
+      if (dows.includes(t.getUTCDay())) out.push(t.toISOString().slice(0, 10));
+    }
+    return out;
+  };
+  const stus = () => [...document.querySelectorAll('input[name=bStu]:checked')].map((x) => x.value);
+  const count = () => { $('#bCount').textContent = `將建立 ${stus().length} 人 × ${dates().length} 天 = ${stus().length * dates().length} 筆班表`; };
+  document.querySelectorAll('[data-grp]').forEach((g) => g.onchange = () => {
+    document.querySelectorAll(`input[name=bStu][data-cls="${CSS.escape(g.dataset.grp)}"]`).forEach((c) => c.checked = g.checked);
+    const k = (r.classes || []).find((x) => x.name === g.dataset.grp);
+    if (g.checked && k && k.start && k.end) { $('#bFrom').value = k.start; $('#bTo').value = k.end; toast(`已帶入 ${k.name} 實習期間 ${k.start} 至 ${k.end}`); }
+    count();
+  });
+  document.querySelectorAll('input[name=bStu], input[name=bDow], #bFrom, #bTo').forEach((el) => el.addEventListener('change', count));
+  $('#bSt').onchange = (e) => { const o = e.target.selectedOptions[0]; if (o.dataset.s) { $('#bStart').value = o.dataset.s; $('#bEnd').value = o.dataset.e; } };
+  count();
+  $('#bCancel').onclick = closeModal;
+  $('#bSave').onclick = async () => {
+    const rows = [];
+    stus().forEach((a) => dates().forEach((d) => rows.push({ account: a, date: d, station: $('#bSt').value, start: $('#bStart').value, end: $('#bEnd').value, source: '批次' })));
+    if (!rows.length) { $('#bErr').textContent = '請選擇實習生與日期'; return; }
+    $('#bSave').disabled = true;
+    try {
+      const res = await api('att.saveSchedules', { rows, overwrite: $('#bOver').checked });
+      closeModal(); toast(`新增 ${res.added} 筆${res.replaced ? '，覆蓋 ' + res.replaced + ' 筆' : ''}${res.skipped ? '，略過 ' + res.skipped + ' 筆已排班' : ''}`);
+      attSchedule();
+    } catch (err) { $('#bErr').textContent = err.message; $('#bSave').disabled = false; }
+  };
+}
+
+function downloadTemplate() {
+  const r = att.sched;
+  const s = r.students[0], st = r.stations[0];
+  const csv = '﻿帳號,姓名,日期,站別,上班時間,下班時間\n' +
+    `${s ? s.account : 'S115001'},${s ? s.name : '王小明'},${r.month}-03,${st ? st.name : '門診藥局'},${st ? st.start : '08:00'},${st ? st.end : '17:00'}\n`;
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(new Blob([csv], { type: 'text/csv;charset=utf-8' }));
+  a.download = '班表匯入範本.csv'; a.click();
+  setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+}
+
+function loadSheetJS() {
+  if (window.XLSX) return Promise.resolve();
+  return new Promise((ok, fail) => {
+    const s = document.createElement('script');
+    s.src = 'https://cdn.sheetjs.com/xlsx-0.20.3/package/dist/xlsx.full.min.js';
+    s.onload = ok; s.onerror = () => fail(new Error('無法載入 Excel 讀取工具，請確認網路連線'));
+    document.head.appendChild(s);
+  });
+}
+
+function normDate(v) {
+  if (v instanceof Date) return `${v.getFullYear()}-${String(v.getMonth() + 1).padStart(2, '0')}-${String(v.getDate()).padStart(2, '0')}`;
+  if (typeof v === 'number' && v > 20000) { const d = new Date(Math.round((v - 25569) * 864e5)); return d.toISOString().slice(0, 10); }
+  const m = String(v || '').trim().match(/^(\d{4})[\/\-.](\d{1,2})[\/\-.](\d{1,2})$/);
+  return m ? `${m[1]}-${m[2].padStart(2, '0')}-${m[3].padStart(2, '0')}` : String(v || '').trim();
+}
+function normTime(v) {
+  if (v instanceof Date) return `${String(v.getHours()).padStart(2, '0')}:${String(v.getMinutes()).padStart(2, '0')}`;
+  if (typeof v === 'number' && v < 1) { const mins = Math.round(v * 1440); return `${String(Math.floor(mins / 60)).padStart(2, '0')}:${String(mins % 60).padStart(2, '0')}`; }
+  const m = String(v || '').trim().match(/^(\d{1,2})[:：](\d{2})/);
+  return m ? `${m[1].padStart(2, '0')}:${m[2]}` : String(v || '').trim();
+}
+
+async function importSchedule(file) {
+  try {
+    await loadSheetJS();
+    const wb = XLSX.read(await file.arrayBuffer(), { type: 'array', cellDates: true });
+    const raw = XLSX.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]], { raw: true, defval: '' });
+    const pick = (o, keys) => { for (const k of keys) if (o[k] !== undefined && o[k] !== '') return o[k]; return ''; };
+    const rows = raw.map((o) => ({
+      account: String(pick(o, ['帳號', 'account'])).trim(), name: String(pick(o, ['姓名'])).trim(),
+      date: normDate(pick(o, ['日期', 'date'])), station: String(pick(o, ['站別', 'station'])).trim(),
+      start: normTime(pick(o, ['上班時間', 'start'])), end: normTime(pick(o, ['下班時間', 'end'])), source: '匯入'
+    })).filter((x) => x.account || x.date);
+    if (!rows.length) { toast('檔案裡沒有讀到班表資料，請確認第一列是欄位名稱'); return; }
+    openModal(`
+      <h2>匯入班表</h2>
+      <p class="note">從「${esc(file.name)}」讀到 ${rows.length} 筆，以下是前 8 筆：</p>
+      <div class="table-wrap"><table><thead><tr><th>帳號</th><th>姓名</th><th>日期</th><th>站別</th><th>時間</th></tr></thead>
+      <tbody>${rows.slice(0, 8).map((x) => `<tr><td>${esc(x.account)}</td><td>${esc(x.name)}</td><td>${esc(x.date)}</td><td>${esc(x.station)}</td><td>${esc(x.start)}～${esc(x.end)}</td></tr>`).join('')}</tbody></table></div>
+      <label class="inline-check" style="margin-top:12px"><input type="checkbox" id="iOver"> 已有班表的日期直接覆蓋（不勾則略過）</label>
+      <div class="err" id="iErr" style="white-space:pre-line"></div>
+      <div class="modal-actions"><button class="btn btn-line" id="iCancel">取消</button><button class="btn" id="iSave">確認匯入</button></div>`);
+    $('#iCancel').onclick = closeModal;
+    $('#iSave').onclick = async () => {
+      $('#iSave').disabled = true;
+      try {
+        const res = await api('att.saveSchedules', { rows, overwrite: $('#iOver').checked });
+        closeModal(); toast(`匯入完成：新增 ${res.added} 筆${res.replaced ? '，覆蓋 ' + res.replaced + ' 筆' : ''}${res.skipped ? '，略過 ' + res.skipped + ' 筆' : ''}`);
+        attSchedule();
+      } catch (err) { $('#iErr').textContent = err.message; $('#iSave').disabled = false; }
+    };
+  } catch (err) { toast(err.message); }
+}
+
+/* ----- 管理者：出勤紀錄與補打卡 ----- */
+async function attAdminRecords() {
+  att.month = att.month || tpeDate().slice(0, 7);
+  if (att.recAccount) return attStudentRecords();
+  const r = await api('att.records', { month: att.month });
+  if (!P()) return;
+  P().innerHTML = `
+    <div class="toolbar">${monthPicker('recMonth', r.month)}<span class="grow"></span><span class="muted">點姓名可看每日明細與補打卡</span></div>
+    ${r.students.length ? `<div class="table-wrap"><table>
+      <thead><tr><th>姓名</th><th>班級</th><th class="c">應出勤</th><th class="c">已出勤</th><th class="c">請假</th><th class="c">缺勤</th><th class="c">遲到</th><th class="c">早退</th><th class="c">未打下班卡</th><th class="c">出勤率</th></tr></thead>
+      <tbody>${r.students.map((x) => { const s = x.summary; const n = (v, warn) => `<td class="c ${v && warn ? 'num-' + warn : ''}">${v}</td>`; return `<tr>
+        <td><button class="link-btn" data-stu="${esc(x.account)}">${esc(x.name)}</button></td><td>${esc(x.className)}</td>
+        ${n(s.scheduled)}${n(s.present)}${n(s.leave)}${n(s.absent, 'bad')}${n(s.late, 'warn')}${n(s.early, 'warn')}${n(s.noOut, 'warn')}
+        <td class="c">${s.rate == null ? '－' : s.rate + '%'}</td></tr>`; }).join('')}</tbody></table></div>` : '<p class="muted">尚無實習生帳號。</p>'}`;
+  $('#recMonth').onchange = (e) => { att.month = e.target.value; attAdminRecords(); };
+  document.querySelectorAll('[data-stu]').forEach((b) => b.onclick = () => { att.recAccount = b.dataset.stu; attStudentRecords(); });
+}
+
+async function attStudentRecords(prefetched) {
+  const r = prefetched || await api('att.records', { month: att.month, account: att.recAccount });
+  if (!P()) return;
+  P().innerHTML = `
+    <div class="toolbar"><button class="btn btn-line btn-sm" id="recBack">← 全部實習生</button>
+      <b>${esc(r.name)}</b><span class="muted">${esc(r.className)}</span>${monthPicker('recMonth', r.month)}
+      <span class="grow"></span>${readOnly() ? '' : '<button class="btn btn-sm" id="fixOther">補登其他日期</button>'}</div>
+    ${recordsTable(r.days, !readOnly())}`;
+  $('#recBack').onclick = () => { att.recAccount = null; attAdminRecords(); };
+  $('#recMonth').onchange = (e) => { att.month = e.target.value; attStudentRecords(); };
+  const fix = (date) => {
+    const d = r.days.find((x) => x.date === date) || {};
+    openModal(`
+      <h2>補打卡：${esc(r.name)}</h2>
+      <div class="field"><label>日期</label><input class="input" type="date" id="fxDate" value="${esc(date || tpeDate())}"></div>
+      <div class="field-row">
+        <div class="field"><label>上班時間（留空不變更）</label><input class="input" type="time" id="fxIn" value="${esc(hm(d.inTime))}"></div>
+        <div class="field"><label>下班時間（留空不變更）</label><input class="input" type="time" id="fxOut" value="${esc(hm(d.outTime))}"></div>
+      </div>
+      <div class="field"><label>補登原因</label><input class="input" id="fxReason" placeholder="例：忘記打卡，經帶教老師確認"></div>
+      <div class="err" id="fxErr"></div>
+      <div class="modal-actions"><button class="btn btn-line" id="fxCancel">取消</button><button class="btn" id="fxSave">儲存</button></div>`);
+    $('#fxCancel').onclick = closeModal;
+    $('#fxSave').onclick = async () => {
+      try {
+        const fxDate = $('#fxDate').value;
+        const res = await api('att.fixPunch', { account: att.recAccount, date: fxDate, inTime: $('#fxIn').value, outTime: $('#fxOut').value, reason: $('#fxReason').value });
+        closeModal(); toast('已補登'); att.month = fxDate.slice(0, 7) || att.month; attStudentRecords(res);
+      } catch (err) { $('#fxErr').textContent = err.message; }
+    };
+  };
+  document.querySelectorAll('[data-fix]').forEach((b) => b.onclick = () => fix(b.dataset.fix));
+  if ($('#fixOther')) $('#fixOther').onclick = () => fix('');
+}
+
+/* ----- 管理者：請假審核 ----- */
+async function attLeaves(prefetched) {
+  const r = prefetched || await api('att.leaves');
+  if (!P()) return;
+  const pending = r.leaves.filter((l) => l.status === '待審核');
+  const done = r.leaves.filter((l) => l.status !== '待審核');
+  const row = (l, act) => `<tr>
+    <td>${esc(l.name)}<br><span class="muted">${esc(l.className)}</span></td>
+    <td>${esc(l.type)}</td>
+    <td>${esc(l.startDate)}${l.endDate !== l.startDate ? ' 至 ' + esc(l.endDate) : ''}<br><span class="muted">${esc(l.period)}</span></td>
+    <td>${esc(l.reason)}</td><td>${esc(l.makeupDate) || '<span class="muted">無</span>'}</td>
+    ${act && readOnly() ? '<td><span class="flag f-warn">待審核</span></td>' : act ? `<td class="nowrap"><button class="btn btn-sm" data-ok="${esc(l.id)}">核准</button> <button class="btn btn-danger btn-sm" data-no="${esc(l.id)}">駁回</button></td>`
+      : `<td>${leaveBadge(l.status)}<br><span class="muted">${esc(l.reviewer)}${l.rejectReason ? '・' + esc(l.rejectReason) : ''}</span></td>`}
+  </tr>`;
+  const head = (last) => `<thead><tr><th>實習生</th><th>假別</th><th>日期</th><th>原因</th><th>補班日期</th><th>${last}</th></tr></thead>`;
+  P().innerHTML = `
+    <h3 class="sub-h" style="margin-top:0">待審核（${pending.length}）</h3>
+    ${pending.length ? `<div class="table-wrap"><table>${head(readOnly() ? '狀態' : '審核')}<tbody>${pending.map((l) => row(l, true)).join('')}</tbody></table></div>` : '<p class="muted">目前沒有待審核的假單。</p>'}
+    <p class="note">核准後：半天假會自動調整當天應上下班時間；有補班日期的會自動新增那天的班。</p>
+    <h3 class="sub-h">已處理</h3>
+    ${done.length ? `<div class="table-wrap"><table>${head('結果')}<tbody>${done.map((l) => row(l, false)).join('')}</tbody></table></div>` : '<p class="muted">尚無紀錄。</p>'}`;
+  document.querySelectorAll('[data-ok]').forEach((b) => b.onclick = async () => {
+    b.disabled = true;
+    try { const res = await api('att.reviewLeave', { id: b.dataset.ok, approve: true }); toast('已核准' + (res.makeup ? '；' + res.makeup : '')); attLeaves(res); }
+    catch (err) { toast(err.message); b.disabled = false; }
+  });
+  document.querySelectorAll('[data-no]').forEach((b) => b.onclick = () => {
+    openModal(`<h2>駁回假單</h2><div class="field"><label>駁回理由（學生會看到）</label><textarea class="input" id="rjReason" rows="3"></textarea></div>
+      <div class="err" id="rjErr"></div><div class="modal-actions"><button class="btn btn-line" id="rjCancel">取消</button><button class="btn btn-danger" id="rjSave">確定駁回</button></div>`);
+    $('#rjCancel').onclick = closeModal;
+    $('#rjSave').onclick = async () => {
+      try { const res = await api('att.reviewLeave', { id: b.dataset.no, approve: false, reason: $('#rjReason').value }); closeModal(); toast('已駁回'); attLeaves(res); }
+      catch (err) { $('#rjErr').textContent = err.message; }
+    };
+  });
+}
+
+/* ----- 管理者：打卡設定 ----- */
+async function attSettings(prefetched) {
+  const ip = await getIp(!prefetched);
+  const r = prefetched || await api('att.settings', { ip });
+  if (!P()) return;
+  const inList = r.ips.some((x) => x.ip === r.ip.ip);
+  const stations = r.stations.map((s) => ({ name: s.name, start: s.start, end: s.end, active: s.active !== '否' }));
+  P().innerHTML = `
+    <div class="two-col">
+      <section>
+        <h3 class="sub-h" style="margin-top:0">這台電腦的 IP</h3>
+        <div class="ip-now"><b>${esc(r.ip.ip || '查不到')}</b>${inList ? '<span class="flag f-ok">已在打卡名單</span>' : ''}</div>
+        ${r.ip.ip && !inList ? `<div class="field-row" style="margin-top:10px">
+          <div class="field"><input class="input" id="ipLabel" placeholder="位置名稱，例：門診藥局櫃檯電腦"></div>
+          <div class="field" style="flex:none"><button class="btn" id="ipAdd">加入打卡名單</button></div></div>` : ''}
+        <p class="note" style="margin-top:10px">${r.ips.length ? `目前限制中：只有下列 ${r.ips.length} 個 IP 可以打卡。` : '打卡名單是空的，目前任何位置都可以打卡。'}
+          醫院內很多電腦可能共用同一個對外 IP，建議在每台要打卡的電腦都開一次這個頁面確認。</p>
+        ${r.ips.length ? `<div class="table-wrap"><table><thead><tr><th>IP</th><th>位置名稱</th><th>新增者</th><th></th></tr></thead><tbody>
+          ${r.ips.map((x, i) => `<tr><td>${esc(x.ip)}</td><td>${esc(x.label)}</td><td class="muted">${esc(x.addedBy)}</td><td><button class="btn btn-danger btn-sm" data-ipdel="${i}">移除</button></td></tr>`).join('')}
+        </tbody></table></div>` : ''}
+        <div class="field-row" style="margin-top:12px">
+          <div class="field"><input class="input" id="ipManual" placeholder="手動輸入 IP，例：61.216.90.101"></div>
+          <div class="field"><input class="input" id="ipManualLabel" placeholder="位置名稱"></div>
+          <div class="field" style="flex:none"><button class="btn btn-line" id="ipManualAdd">新增</button></div>
+        </div>
+      </section>
+      <section>
+        <h3 class="sub-h" style="margin-top:0">每日出勤日報</h3>
+        <div class="field"><label>通知信箱（每天 9:15 左右寄出，多個信箱用逗號分隔）</label><input class="input" id="stEmails" value="${esc(r.settings.notifyEmails)}"></div>
+        <div class="field-row">
+          <div class="field"><label>上午半天結束時間</label><input class="input" type="time" id="stMorning" value="${esc(r.settings.morningEnd)}"></div>
+          <div class="field"><label>下午半天開始時間</label><input class="input" type="time" id="stAfternoon" value="${esc(r.settings.afternoonStart)}"></div>
+        </div>
+        <p class="note">請上午半天假，當天應上班時間改為「下午半天開始時間」；請下午半天假，應下班時間改為「上午半天結束時間」。</p>
+        <div class="toolbar"><button class="btn" id="stSave">儲存設定</button><button class="btn btn-line" id="stTest">立即寄一封日報測試</button></div>
+      </section>
+    </div>
+    <h3 class="sub-h">站別與預設時間</h3>
+    <p class="note">批次排班時選站別，會自動帶入預設上下班時間。</p>
+    <div id="stTable"></div>`;
+  const saveIps = async (list) => {
+    try { attSettings(await api('att.saveIps', { ips: list, ip })); toast('打卡名單已更新'); } catch (err) { toast(err.message); }
+  };
+  if ($('#ipAdd')) $('#ipAdd').onclick = () => saveIps(r.ips.concat([{ ip: r.ip.ip, label: $('#ipLabel').value.trim() || '未命名' }]));
+  $('#ipManualAdd').onclick = () => {
+    const v = $('#ipManual').value.trim();
+    if (!/^[0-9a-fA-F:.]+$/.test(v)) { toast('IP 格式不正確'); return; }
+    saveIps(r.ips.concat([{ ip: v, label: $('#ipManualLabel').value.trim() || '未命名' }]));
+  };
+  document.querySelectorAll('[data-ipdel]').forEach((b) => b.onclick = () => saveIps(r.ips.filter((_, i) => i !== Number(b.dataset.ipdel))));
+  $('#stSave').onclick = async () => {
+    try {
+      attSettings(await api('att.saveSettings', { ip, settings: { notifyEmails: $('#stEmails').value, morningEnd: $('#stMorning').value, afternoonStart: $('#stAfternoon').value } }));
+      toast('設定已儲存');
+    } catch (err) { toast(err.message); }
+  };
+  $('#stTest').onclick = async () => {
+    try { await api('att.testReport'); toast(DEMO ? '展示模式不會真的寄信，正式版會寄到通知信箱' : '日報已寄出，請檢查信箱'); } catch (err) { toast(err.message); }
+  };
+  const drawSt = () => {
+    $('#stTable').innerHTML = `<div class="table-wrap"><table>
+      <thead><tr><th>站別</th><th>預設上班</th><th>預設下班</th><th class="c">使用中</th><th></th></tr></thead>
+      <tbody>${stations.map((s, i) => `<tr>
+        <td><input class="input" data-si="${i}" data-sf="name" value="${esc(s.name)}"></td>
+        <td><input class="input" type="time" data-si="${i}" data-sf="start" value="${esc(s.start)}"></td>
+        <td><input class="input" type="time" data-si="${i}" data-sf="end" value="${esc(s.end)}"></td>
+        <td class="c"><input type="checkbox" data-si="${i}" data-sf="active" ${s.active ? 'checked' : ''}></td>
+        <td><button class="btn btn-danger btn-sm" data-srm="${i}">移除</button></td></tr>`).join('')}</tbody></table></div>
+      <div class="toolbar" style="margin-top:12px"><button class="btn btn-line" id="stAdd">新增站別</button><span class="grow"></span><button class="btn" id="stSaveSt">儲存站別</button></div>`;
+    document.querySelectorAll('[data-sf]').forEach((el) => el.onchange = () => {
+      stations[Number(el.dataset.si)][el.dataset.sf] = el.type === 'checkbox' ? el.checked : el.value.trim();
+    });
+    document.querySelectorAll('[data-srm]').forEach((b) => b.onclick = () => { stations.splice(Number(b.dataset.srm), 1); drawSt(); });
+    $('#stAdd').onclick = () => { stations.push({ name: '', start: '08:00', end: '17:00', active: true }); drawSt(); };
+    $('#stSaveSt').onclick = async () => {
+      try { attSettings(await api('att.saveStations', { stations, ip })); toast('站別已儲存'); } catch (err) { toast(err.message); }
+    };
+  };
+  drawSt();
+}
+
+/* =========================================================
+ * 排班規劃（輪點表、分組、行事曆、每日課表）
+ * ========================================================= */
+const plan = { cls: null, sub: 'rot', data: null, classes: null, courseRot: null };
+const rocDate = (d, withW = true) => {
+  if (!d) return '';
+  const t = new Date(d + 'T00:00:00Z');
+  return `${t.getUTCFullYear() - 1911}/${String(t.getUTCMonth() + 1).padStart(2, '0')}/${String(t.getUTCDate()).padStart(2, '0')}${withW ? '(' + WEEK[t.getUTCDay()] + ')' : ''}`;
+};
+const addDays = (d, n) => new Date(new Date(d + 'T00:00:00Z').getTime() + n * 864e5).toISOString().slice(0, 10);
+const dowOf = (d) => new Date(d + 'T00:00:00Z').getUTCDay();
+const daysIn = (a, b) => { const out = []; for (let d = a; d <= b && out.length < 400; d = addDays(d, 1)) out.push(d); return out; };
+const evTone = (t) => t === '休假' ? 'f-leave' : (t === 'OSCE' || t === '考核' || t === '案例報告') ? 'f-warn' : (t === '其他' ? 'f-plain' : 'f-ok');
+
+function planHolidays() {
+  const map = {};
+  plan.data.events.filter((e) => e.type === '休假' && !e.groupId).forEach((e) => daysIn(e.start, e.end || e.start).forEach((d) => { map[d] = e.title; }));
+  return map;
+}
+const workdaysOf = (r, hol) => daysIn(r.start, r.end).filter((d) => dowOf(d) >= 1 && dowOf(d) <= 5 && !hol[d]);
+const DAILY_HOURS = 8;
+// 每天預設 8 小時；行事曆有填「當天時數」的全班活動，以填的數字為準（同一天有多筆時取最小值）
+function planDayHours() {
+  const map = {};
+  plan.data.events.filter((e) => e.type !== '休假' && !e.groupId && e.hours !== '' && e.hours != null).forEach((e) =>
+    daysIn(e.start, e.end || e.start).forEach((d) => { const h = Number(e.hours); map[d] = map[d] == null ? h : Math.min(map[d], h); }));
+  return map;
+}
+const hoursOf = (r, hol, dh) => workdaysOf(r, hol).reduce((n, d) => n + (dh[d] != null ? dh[d] : DAILY_HOURS), 0);
+const fmtH = (n) => (Math.round(n * 10) / 10).toLocaleString('zh-TW');
+function groupTone(id) {
+  if (id === 'ALL') return 'gall';
+  const i = plan.data.groups.findIndex((g) => g.id === id);
+  return 'gt' + ((i < 0 ? 0 : i) % 8);
+}
+function groupName(id) {
+  if (id === 'ALL') return '全體';
+  const g = plan.data.groups.find((x) => x.id === id);
+  return g ? g.name : '（已刪除）';
+}
+const studentName = (acc) => (plan.data.students.find((s) => s.account === acc) || { name: acc }).name;
+const cloneRots = () => plan.data.rotations.map((r) => ({ id: r.id, start: r.start, end: r.end, label: r.label, note: r.note, cells: JSON.parse(JSON.stringify(r.cells || {})) }));
+
+async function attPlan() {
+  if (!plan.classes) plan.classes = (await api('plan.classes')).classes;
+  if (!plan.classes.length) { P().innerHTML = '<div class="empty">你目前沒有可以編輯班表的班級，請聯絡管理者開放權限。</div>'; return; }
+  if (!plan.cls || !plan.classes.some((c) => c.name === plan.cls)) {
+    const today = tpeDate();
+    plan.cls = (plan.classes.find((c) => c.active !== '否' && c.start <= today && today <= c.end) || plan.classes[0]).name;
+  }
+  plan.data = await api('plan.get', { className: plan.cls });
+  drawPlan();
+}
+
+function drawPlan(msg) {
+  if (!P()) return;
+  const d = plan.data;
+  const subs = [['rot', '輪點表'], ['groups', '分組'], ['events', '行事曆'], ['courses', '每日課表']];
+  P().innerHTML = `
+    <div class="toolbar">
+      <select class="input" id="plCls" style="max-width:200px">${plan.classes.map((c) => `<option ${c.name === plan.cls ? 'selected' : ''}>${esc(c.name)}</option>`).join('')}</select>
+      <span class="muted">${d.klass.start ? '實習期間 ' + rocDate(d.klass.start, false) + ' 至 ' + rocDate(d.klass.end, false) + '・' : ''}實習生 ${d.students.length} 人</span>
+      <span class="grow"></span>
+      <div class="seg">${subs.map(([k, v]) => `<button class="seg-btn ${plan.sub === k ? 'on' : ''}" data-plsub="${k}">${v}</button>`).join('')}</div>
+    </div>
+    ${msg ? `<div class="plan-msg">${msg}</div>` : ''}
+    <div id="plBody"></div>`;
+  $('#plCls').onchange = (e) => { plan.cls = e.target.value; plan.courseRot = null; attPlan().catch((err) => toast(err.message)); };
+  document.querySelectorAll('[data-plsub]').forEach((b) => b.onclick = () => { plan.sub = b.dataset.plsub; drawPlan(); });
+  ({ rot: planRot, groups: planGroups, events: planEvents, courses: planCourses })[plan.sub]();
+}
+
+async function planSave(action, payload, okText) {
+  try {
+    const res = await api(action, Object.assign({ className: plan.cls }, payload));
+    plan.data = res;
+    const g = res.generated;
+    const msg = g ? `每日班表已自動更新。${g.warnings.length ? '<br><b>請注意：</b><br>' + g.warnings.map(esc).join('<br>') : ''}` : '';
+    closeModal(); toast(okText || '已儲存'); drawPlan(msg);
+    return true;
+  } catch (err) { toast(err.message); return false; }
+}
+
+/* ----- 輪點表 ----- */
+function planRot() {
+  const d = plan.data, cols = d.columns, hol = planHolidays(), dh = planDayHours();
+  const st = {}; d.stations.forEach((s) => { st[s.name] = s; });
+  const total = d.rotations.reduce((n, r) => n + hoursOf(r, hol, dh), 0);
+  const need = Number(d.klass.requiredHours) || 0;
+  const rows = d.rotations.map((r, i) => {
+    const hours = hoursOf(r, hol, dh);
+    const special = workdaysOf(r, hol).filter((x) => dh[x] != null).length;
+    const hasCells = Object.keys(r.cells || {}).some((k) => (r.cells[k] || []).length);
+    const cells = (r.label && !hasCells)
+      ? `<td class="span-label" colspan="${cols.length || 1}">${esc(r.label)}</td>`
+      : (cols.length ? cols.map((c) => {
+        const gs = (r.cells && r.cells[c]) || [];
+        return `<td class="rc" data-ri="${i}" data-st="${esc(c)}">${gs.length ? gs.map((g) => `<span class="gchip ${groupTone(g)}">${esc(groupName(g))}</span>`).join('') : '<span class="rc-add">＋</span>'}</td>`;
+      }).join('') : '<td class="muted">請先設定站別欄位</td>');
+    return `<tr>
+      <td class="rot-date"><button class="link-btn" data-redit="${i}">${rocDate(r.start)}<br>～${rocDate(r.end)}</button></td>
+      <td class="c nowrap" title="${workdaysOf(r, hol).length} 個上班日${special ? '，其中 ' + special + ' 天依行事曆調整時數' : ''}">${fmtH(hours)}${special ? '<sup class="muted">＊</sup>' : ''}</td>${cells}<td class="rot-note">${esc(r.note)}</td></tr>`;
+  }).join('');
+  $('#plBody').innerHTML = `
+    <div class="toolbar">
+      <button class="btn" id="rotAdd">新增輪點時段</button>
+      <button class="btn btn-line" id="rotCols">設定站別欄位</button>
+      <span class="grow"></span><span class="note" style="margin:0">點格子安排組別，點日期修改時段。時數＝上班日 × 8 小時，已扣除週末與休假；＊表示有活動調整當天時數。</span>
+    </div>
+    <div class="table-wrap"><table class="rot-table">
+      <thead><tr><th>輪點時段</th><th class="c">時數</th>
+        ${cols.map((c) => `<th class="c">${esc(c)}${st[c] ? `<br><span class="muted">${esc(st[c].start)}-${esc(st[c].end)}</span>` : ''}</th>`).join('')}
+        <th>備註</th></tr></thead>
+      <tbody>${rows || `<tr><td colspan="${cols.length + 3}" class="muted">還沒有輪點時段，按「新增輪點時段」開始排。</td></tr>`}</tbody>
+      ${d.rotations.length ? `<tfoot><tr class="hours-total"><td>合計</td><td class="c nowrap"><b>${fmtH(total)}</b></td>
+        <td colspan="${cols.length + 1}">${need ? `應修 ${fmtH(need)} 小時，${total >= need ? `<span class="ok-text">已排足，多 ${fmtH(total - need)} 小時</span>` : `<span class="bad-text">還差 ${fmtH(need - total)} 小時</span>`}` : '<span class="muted">尚未設定應修時數（管理後台 → 班級設定）</span>'}</td></tr></tfoot>` : ''}
+    </table></div>`;
+  $('#rotAdd').onclick = () => editRotation(-1);
+  $('#rotCols').onclick = editColumns;
+  document.querySelectorAll('[data-redit]').forEach((b) => b.onclick = () => editRotation(Number(b.dataset.redit)));
+  document.querySelectorAll('.rc').forEach((td) => td.onclick = () => editCell(Number(td.dataset.ri), td.dataset.st));
+}
+
+function editRotation(i) {
+  const rots = cloneRots();
+  const last = rots[rots.length - 1];
+  let r;
+  if (i >= 0) r = rots[i];
+  else {
+    let s = last ? addDays(last.end, 1) : (plan.data.klass.start || tpeDate());
+    while (dowOf(s) !== 1) s = addDays(s, 1);
+    r = { id: '', start: s, end: addDays(s, 25), label: '', note: '', cells: {} };
+  }
+  openModal(`
+    <h2>${i >= 0 ? '修改輪點時段' : '新增輪點時段'}</h2>
+    <div class="field-row">
+      <div class="field"><label>開始日</label><input class="input" type="date" id="roS" value="${esc(r.start)}"></div>
+      <div class="field"><label>結束日</label><input class="input" type="date" id="roE" value="${esc(r.end)}"></div>
+    </div>
+    <div class="field"><label>整列標示（選填，例如「期末評量」；不分站時整列顯示這段文字，全班排在這一站）</label><input class="input" id="roL" value="${esc(r.label)}"></div>
+    <div class="field"><label>備註（例如「案例報告：11/04-05」）</label><input class="input" id="roN" value="${esc(r.note)}"></div>
+    <div class="modal-actions">
+      ${i >= 0 ? '<button class="btn btn-danger left" id="roDel">刪除這個時段</button>' : ''}
+      <button class="btn btn-line" id="roCancel">取消</button><button class="btn" id="roSave">儲存</button>
+    </div>`);
+  $('#roCancel').onclick = closeModal;
+  if ($('#roDel')) $('#roDel').onclick = () => {
+    if (!confirmInline('roDel', '確定刪除？')) return;
+    rots.splice(i, 1); planSave('plan.saveRotations', { rotations: rots }, '已刪除時段');
+  };
+  $('#roSave').onclick = () => {
+    Object.assign(r, { start: $('#roS').value, end: $('#roE').value, label: $('#roL').value.trim(), note: $('#roN').value.trim() });
+    if (i < 0) rots.push(r);
+    planSave('plan.saveRotations', { rotations: rots });
+  };
+}
+
+function editCell(i, station) {
+  const rots = cloneRots();
+  const r = rots[i];
+  const cur = (r.cells[station] || []).slice();
+  const schemes = [...new Set(plan.data.groups.map((g) => g.scheme))];
+  openModal(`
+    <h2>${esc(station)}</h2>
+    <p class="note">${rocDate(r.start)} 至 ${rocDate(r.end)}，可以複選。</p>
+    <label class="inline-check" style="margin-bottom:10px"><input type="checkbox" name="cg" value="ALL" ${cur.includes('ALL') ? 'checked' : ''}> <b>全體</b>（${plan.data.students.length} 人）</label>
+    ${schemes.map((sc) => `<div class="stu-group"><div class="muted" style="margin-bottom:4px">${esc(sc)}</div><div class="checks">
+      ${plan.data.groups.filter((g) => g.scheme === sc).map((g) => `<label title="${esc(g.members.map(studentName).join('、'))}"><input type="checkbox" name="cg" value="${esc(g.id)}" ${cur.includes(g.id) ? 'checked' : ''}><span class="gchip ${groupTone(g.id)}">${esc(g.name)}</span><span class="muted" style="font-size:12px">${g.members.length} 人</span></label>`).join('')}
+    </div></div>`).join('') || '<p class="muted">還沒有分組，可以先選「全體」，或到「分組」頁建立組別。</p>'}
+    <div class="modal-actions"><button class="btn btn-line" id="cgClear">清空</button><span class="grow"></span><button class="btn btn-line" id="cgCancel">取消</button><button class="btn" id="cgSave">儲存</button></div>`);
+  $('#cgCancel').onclick = closeModal;
+  $('#cgClear').onclick = () => { delete r.cells[station]; planSave('plan.saveRotations', { rotations: rots }, '已清空'); };
+  $('#cgSave').onclick = () => {
+    r.cells[station] = [...document.querySelectorAll('input[name=cg]:checked')].map((x) => x.value);
+    planSave('plan.saveRotations', { rotations: rots });
+  };
+}
+
+function editColumns() {
+  const cur = plan.data.columns;
+  const names = plan.data.stations.map((s) => s.name);
+  const order = cur.filter((c) => names.includes(c)).concat(names.filter((n) => !cur.includes(n)));
+  openModal(`
+    <h2>設定站別欄位</h2>
+    <p class="note">勾選這個班級輪點表要顯示的站別，順序依照打卡設定頁的站別清單。要新增站別，請到「打卡設定」頁。</p>
+    <div class="checks" style="flex-direction:column;gap:6px">${order.map((n) => `<label><input type="checkbox" name="colSt" value="${esc(n)}" ${cur.includes(n) ? 'checked' : ''}>${esc(n)}</label>`).join('')}</div>
+    <div class="modal-actions"><button class="btn btn-line" id="colCancel">取消</button><button class="btn" id="colSave">儲存</button></div>`);
+  $('#colCancel').onclick = closeModal;
+  $('#colSave').onclick = () => {
+    const picked = [...document.querySelectorAll('input[name=colSt]:checked')].map((x) => x.value);
+    const columns = names.filter((n) => picked.includes(n));
+    const rots = cloneRots();
+    let dropped = 0;
+    rots.forEach((r) => Object.keys(r.cells).forEach((k) => { if (!columns.includes(k)) { dropped += r.cells[k].length ? 1 : 0; delete r.cells[k]; } }));
+    if (dropped && !confirmInline('colSave', `會清除 ${dropped} 格排班，再按一次確認`)) return;
+    planSave('plan.saveRotations', { rotations: rots, columns });
+  };
+}
+
+/* ----- 分組 ----- */
+function planGroups() {
+  const d = plan.data;
+  const schemes = [...new Set(d.groups.map((g) => g.scheme))];
+  $('#plBody').innerHTML = `
+    <div class="toolbar"><button class="btn" id="grAdd">新增組別</button><span class="grow"></span>
+      <span class="note" style="margin:0">同一班可以有多種分組方式，例如「藥事行政」分 2 組、「臨床」分 4 組。</span></div>
+    ${schemes.map((sc) => {
+      const gs = d.groups.filter((g) => g.scheme === sc);
+      const used = new Set(gs.flatMap((g) => g.members));
+      const left = d.students.filter((s) => !used.has(s.account));
+      return `<h3 class="sub-h">${esc(sc)}</h3>
+        <div class="group-grid">${gs.map((g) => `<div class="group-card"><div class="group-head"><span class="gchip ${groupTone(g.id)}">${esc(g.name)}</span>
+          <span class="muted">${g.members.length} 人</span><span class="grow"></span><button class="btn btn-line btn-sm" data-gedit="${esc(g.id)}">編輯</button></div>
+          <div>${g.members.map((m) => esc(studentName(m))).join('、') || '<span class="muted">尚無組員</span>'}</div></div>`).join('')}</div>
+        ${left.length ? `<p class="note">還沒分到「${esc(sc)}」組別的學生：${left.map((s) => esc(s.name)).join('、')}</p>` : ''}`;
+    }).join('') || '<p class="muted">還沒有分組。</p>'}`;
+  $('#grAdd').onclick = () => editGroup(null);
+  document.querySelectorAll('[data-gedit]').forEach((b) => b.onclick = () => editGroup(b.dataset.gedit));
+}
+
+function editGroup(id) {
+  const d = plan.data;
+  const list = d.groups.map((g) => Object.assign({}, g, { members: g.members.slice() }));
+  const g = id ? list.find((x) => x.id === id) : { id: '', scheme: (d.groups[d.groups.length - 1] || {}).scheme || '臨床', name: '', members: [], order: list.length };
+  const schemes = [...new Set(d.groups.map((x) => x.scheme))];
+  openModal(`
+    <h2>${id ? '編輯組別' : '新增組別'}</h2>
+    <div class="field-row">
+      <div class="field"><label>分組方式</label><input class="input" id="grSc" list="grScList" value="${esc(g.scheme)}"><datalist id="grScList">${schemes.map((s) => `<option value="${esc(s)}">`).join('')}</datalist></div>
+      <div class="field"><label>組別名稱</label><input class="input" id="grNm" value="${esc(g.name)}" placeholder="第一組"></div>
+    </div>
+    <div class="field"><label>組員</label><div class="checks">${d.students.map((s) => `<label><input type="checkbox" name="grM" value="${esc(s.account)}" ${g.members.includes(s.account) ? 'checked' : ''}>${esc(s.name)}</label>`).join('') || '<span class="muted">這個班級還沒有實習生帳號，請先到管理後台建立帳號並選班級。</span>'}</div></div>
+    <div class="modal-actions">
+      ${id ? '<button class="btn btn-danger left" id="grDel">刪除組別</button>' : ''}
+      <button class="btn btn-line" id="grCancel">取消</button><button class="btn" id="grSave">儲存</button>
+    </div>`);
+  $('#grCancel').onclick = closeModal;
+  if ($('#grDel')) $('#grDel').onclick = () => {
+    if (!confirmInline('grDel', '確定刪除？')) return;
+    planSave('plan.saveGroups', { groups: list.filter((x) => x.id !== id) }, '已刪除組別');
+  };
+  $('#grSave').onclick = () => {
+    Object.assign(g, { scheme: $('#grSc').value.trim(), name: $('#grNm').value.trim(), members: [...document.querySelectorAll('input[name=grM]:checked')].map((x) => x.value) });
+    if (!g.name) { toast('請填寫組別名稱'); return; }
+    if (!id) list.push(g);
+    planSave('plan.saveGroups', { groups: list });
+  };
+}
+
+/* ----- 行事曆 ----- */
+function planEvents() {
+  const d = plan.data;
+  $('#plBody').innerHTML = `
+    <div class="toolbar"><button class="btn" id="evAdd">新增活動或休假</button><span class="grow"></span>
+      <span class="note" style="margin:0">休假日不排班。「當天時數」留空白代表不影響實習時數。</span></div>
+    ${d.events.length ? `<div class="table-wrap"><table>
+      <thead><tr><th>日期</th><th>時間</th><th>類型</th><th>名稱</th><th>地點</th><th class="c">當天時數</th><th>對象</th><th></th></tr></thead>
+      <tbody>${d.events.map((e, i) => `<tr>
+        <td>${rocDate(e.start)}${e.end && e.end !== e.start ? '<br>～' + rocDate(e.end) : ''}</td>
+        <td>${e.startTime ? esc(e.startTime) + '～' + esc(e.endTime) : '<span class="muted">整天</span>'}</td>
+        <td><span class="flag ${evTone(e.type)}">${esc(e.type)}</span></td><td>${esc(e.title)}</td><td>${esc(e.location)}</td>
+        <td class="c">${e.type === '休假' ? '0' : (e.hours !== '' ? esc(e.hours) : '<span class="muted">不影響</span>')}</td>
+        <td>${e.groupId ? `<span class="gchip ${groupTone(e.groupId)}">${esc(groupName(e.groupId))}</span>` : '全班'}</td>
+        <td><button class="btn btn-line btn-sm" data-evedit="${i}">編輯</button></td></tr>`).join('')}</tbody></table></div>`
+      : '<p class="muted">還沒有活動。可以先把國定假日、補假、春假加進來，輪點表的天數會自動扣除。</p>'}`;
+  $('#evAdd').onclick = () => editEvent(-1);
+  document.querySelectorAll('[data-evedit]').forEach((b) => b.onclick = () => editEvent(Number(b.dataset.evedit)));
+}
+
+function editEvent(i) {
+  const d = plan.data;
+  const list = d.events.map((e) => Object.assign({}, e));
+  const e = i >= 0 ? list[i] : { id: '', type: '休假', start: tpeDate(), end: '', startTime: '', endTime: '', title: '', location: '', hours: '', groupId: '', note: '' };
+  openModal(`
+    <h2>${i >= 0 ? '編輯活動' : '新增活動或休假'}</h2>
+    <div class="field-row">
+      <div class="field"><label>類型</label><select class="input" id="evT">${d.eventTypes.map((t) => `<option ${t === e.type ? 'selected' : ''}>${t}</option>`).join('')}</select></div>
+      <div class="field"><label>名稱</label><input class="input" id="evTi" value="${esc(e.title)}" placeholder="例：中秋節、六年制第二次座談"></div>
+    </div>
+    <div class="field-row">
+      <div class="field"><label>開始日</label><input class="input" type="date" id="evS" value="${esc(e.start)}"></div>
+      <div class="field"><label>結束日（多天才填，例如春假）</label><input class="input" type="date" id="evE" value="${esc(e.end !== e.start ? e.end : '')}"></div>
+    </div>
+    <div class="field-row">
+      <div class="field"><label>開始時間（整天活動留空白）</label><input class="input" type="time" id="evST" value="${esc(e.startTime)}"></div>
+      <div class="field"><label>結束時間</label><input class="input" type="time" id="evET" value="${esc(e.endTime)}"></div>
+    </div>
+    <div class="field-row">
+      <div class="field"><label>地點</label><input class="input" id="evL" value="${esc(e.location)}"></div>
+      <div class="field"><label>當天時數（留空白 = 不影響）</label><input class="input" type="number" min="0" max="12" step="0.5" id="evH" value="${esc(e.hours)}" placeholder="例：4"></div>
+    </div>
+    <div class="field"><label>對象</label><select class="input" id="evG"><option value="">全班</option>${d.groups.map((g) => `<option value="${esc(g.id)}" ${g.id === e.groupId ? 'selected' : ''}>${esc(g.scheme)}・${esc(g.name)}</option>`).join('')}</select></div>
+    <div class="field"><label>備註</label><input class="input" id="evN" value="${esc(e.note)}"></div>
+    <div class="modal-actions">
+      ${i >= 0 ? '<button class="btn btn-danger left" id="evDel">刪除</button>' : ''}
+      <button class="btn btn-line" id="evCancel">取消</button><button class="btn" id="evSave">儲存</button>
+    </div>`);
+  $('#evCancel').onclick = closeModal;
+  if ($('#evDel')) $('#evDel').onclick = () => {
+    if (!confirmInline('evDel', '確定刪除？')) return;
+    list.splice(i, 1); planSave('plan.saveEvents', { events: list }, '已刪除');
+  };
+  $('#evSave').onclick = () => {
+    Object.assign(e, { type: $('#evT').value, title: $('#evTi').value.trim(), start: $('#evS').value, end: $('#evE').value || $('#evS').value,
+      startTime: $('#evST').value, endTime: $('#evET').value, location: $('#evL').value.trim(), hours: $('#evH').value, groupId: $('#evG').value, note: $('#evN').value.trim() });
+    if (i < 0) list.push(e);
+    planSave('plan.saveEvents', { events: list });
+  };
+}
+
+/* ----- 每日課表 ----- */
+function planCourses() {
+  const d = plan.data, hol = planHolidays();
+  if (!d.rotations.length) { $('#plBody').innerHTML = '<p class="muted">請先在輪點表建立時段，再安排每日課表。</p>'; return; }
+  const today = tpeDate();
+  if (plan.courseRot == null || !d.rotations[plan.courseRot]) {
+    const hasCourse = d.rotations.findIndex((r) => d.courses.some((c) => c.date >= r.start && c.date <= r.end));
+    plan.courseRot = Math.max(0, hasCourse);
+  }
+  const r = d.rotations[plan.courseRot];
+  const stationsOf = (rr) => Object.keys(rr.cells || {}).filter((k) => (rr.cells[k] || []).length).join('、') || rr.label || '未排站';
+  const days = daysIn(r.start, r.end).filter((x) => dowOf(x) >= 1 && dowOf(x) <= 5);
+  $('#plBody').innerHTML = `
+    <div class="toolbar">
+      <select class="input" id="crRot" style="max-width:420px">${d.rotations.map((rr, i) => `<option value="${i}" ${i === plan.courseRot ? 'selected' : ''}>${rocDate(rr.start, false)} 至 ${rocDate(rr.end, false)}・${esc(stationsOf(rr))}</option>`).join('')}</select>
+      <span class="grow"></span><span class="note" style="margin:0">沒有安排課程的時間，學生端會顯示為自修。</span>
+    </div>
+    <div class="day-list">${days.map((day) => {
+      const cs = d.courses.filter((c) => c.date === day);
+      const evs = d.events.filter((e) => e.type !== '休假' && e.start <= day && day <= (e.end || e.start));
+      return `<div class="day-row ${hol[day] ? 'is-hol' : ''} ${day === today ? 'is-today' : ''}">
+        <div class="day-date">${rocDate(day)}</div>
+        <div class="day-main">
+          ${hol[day] ? `<span class="flag f-leave">休假</span> ${esc(hol[day])}` : ''}
+          ${evs.map((e) => `<div><span class="flag ${evTone(e.type)}">${esc(e.type)}</span> ${e.startTime ? esc(e.startTime) + '～' + esc(e.endTime) + ' ' : ''}${esc(e.title)}</div>`).join('')}
+          ${cs.map((c) => `<div class="course-line" data-cedit="${esc(c.id)}"><b>${esc(c.startTime)}～${esc(c.endTime)}</b> ${esc(c.title)}
+            <span class="muted">${c.teacher ? '・' + esc(c.teacher) : ''}${c.location ? '・' + esc(c.location) : ''}</span>
+            ${c.groupId ? `<span class="gchip ${groupTone(c.groupId)}">${esc(groupName(c.groupId))}</span>` : ''}</div>`).join('')}
+          ${!hol[day] && !cs.length ? '<span class="muted">整天自修</span>' : ''}
+        </div>
+        <div>${hol[day] ? '' : `<button class="btn btn-line btn-sm" data-cadd="${day}">＋課程</button>`}</div>
+      </div>`;
+    }).join('')}</div>`;
+  $('#crRot').onchange = (e) => { plan.courseRot = Number(e.target.value); planCourses(); };
+  document.querySelectorAll('[data-cadd]').forEach((b) => b.onclick = () => editCourse(null, b.dataset.cadd));
+  document.querySelectorAll('[data-cedit]').forEach((b) => b.onclick = () => editCourse(b.dataset.cedit));
+}
+
+function editCourse(id, date) {
+  const d = plan.data;
+  const list = d.courses.map((c) => Object.assign({}, c));
+  const last = list.filter((c) => c.date < (date || '9')).pop() || {};
+  const c = id ? list.find((x) => x.id === id) : { id: '', date: date, startTime: '09:00', endTime: '12:00', title: '', teacher: '', location: last.location || '', groupId: '', note: '' };
+  openModal(`
+    <h2>${id ? '編輯課程' : '新增課程'}</h2>
+    <div class="field-row">
+      <div class="field"><label>日期</label><input class="input" type="date" id="crD" value="${esc(c.date)}"></div>
+      <div class="field"><label>開始</label><input class="input" type="time" id="crS" value="${esc(c.startTime)}"></div>
+      <div class="field"><label>結束</label><input class="input" type="time" id="crE" value="${esc(c.endTime)}"></div>
+    </div>
+    <div class="field"><label>課程內容</label><input class="input" id="crT" value="${esc(c.title)}" placeholder="例：新藥審查流程介紹"></div>
+    <div class="field-row">
+      <div class="field"><label>授課老師</label><input class="input" id="crTe" value="${esc(c.teacher)}"></div>
+      <div class="field"><label>地點</label><input class="input" id="crL" value="${esc(c.location)}"></div>
+    </div>
+    <div class="field"><label>對象</label><select class="input" id="crG"><option value="">全班</option>${d.groups.map((g) => `<option value="${esc(g.id)}" ${g.id === c.groupId ? 'selected' : ''}>${esc(g.scheme)}・${esc(g.name)}</option>`).join('')}</select></div>
+    <div class="field"><label>備註</label><input class="input" id="crN" value="${esc(c.note)}"></div>
+    <div class="modal-actions">
+      ${id ? '<button class="btn btn-danger left" id="crDel">刪除</button>' : ''}
+      <button class="btn btn-line" id="crCancel">取消</button><button class="btn" id="crSave">儲存</button>
+    </div>`);
+  $('#crCancel').onclick = closeModal;
+  if ($('#crDel')) $('#crDel').onclick = () => {
+    if (!confirmInline('crDel', '確定刪除？')) return;
+    planSave('plan.saveCourses', { courses: list.filter((x) => x.id !== id) }, '已刪除');
+  };
+  $('#crSave').onclick = () => {
+    Object.assign(c, { date: $('#crD').value, startTime: $('#crS').value, endTime: $('#crE').value, title: $('#crT').value.trim(),
+      teacher: $('#crTe').value.trim(), location: $('#crL').value.trim(), groupId: $('#crG').value, note: $('#crN').value.trim() });
+    if (!id) list.push(c);
+    planSave('plan.saveCourses', { courses: list });
+  };
+}
+
+/* ===== 啟動 ===== */
+(async function start() {
+  if (DEMO) {
+    $('#demoBar').classList.remove('hidden');
+    try {
+      await new Promise((ok, fail) => {
+        const sc = document.createElement('script'); sc.src = 'demo-backend.js'; sc.onload = ok; sc.onerror = fail; document.head.appendChild(sc);
+      });
+    } catch (e) {
+      $('#app').innerHTML = '<div class="empty">展示模式需要和 index.html 放在同一個資料夾的 demo-backend.js。</div>';
+      return;
+    }
+  }
+  $('#brandHome').onclick = () => { if (state.user) loadPortal(); };
+  const saved = store('token');
+  if (saved && !DEMO) {
+    state.token = saved;
+    try {
+      const res = await api('me');
+      state.user = res.user;
+      if (res.user.forceChange) { renderLogin(); showChangePassword(true); return; }
+      loadPortal(); return;
+    } catch (e) { state.token = null; store('token', null); }
+  }
+  renderLogin();
+})();
+</script>
+</body>
+</html>
