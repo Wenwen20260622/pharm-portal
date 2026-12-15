@@ -250,6 +250,23 @@
   .punch-btn small { opacity: .8; }
   .punch-btn:disabled { opacity: .45; cursor: not-allowed; }
   .row-status { margin-top: 14px; }
+  /* 一般 / 補班切換：補班時整個打卡區換成橘色系，提醒現在打的是補班 */
+  .punch-area { border-radius: 18px; transition: background .2s, border-color .2s; border: 2px solid transparent; }
+  .punch-area.makeup { background: #fdf0e3; border-color: var(--accent); padding: 16px; }
+  .mode-switch { display: inline-flex; border: 1px solid var(--line); border-radius: 999px; padding: 3px; margin: 0 0 14px; background: #fff; }
+  .mode-switch button { border: 0; background: transparent; padding: 8px 20px; border-radius: 999px; font-size: 15px; cursor: pointer; color: var(--muted); font-family: inherit; }
+  .mode-switch button.on { background: var(--brand); color: #fff; font-weight: 700; }
+  .punch-area.makeup .mode-switch { border-color: var(--accent); }
+  .punch-area.makeup .mode-switch button.on { background: var(--accent); }
+  .punch-area.makeup .clock, .punch-area.makeup .today-sched b { color: #95531b; }
+  .punch-area.makeup .today-sched { background: #f8dfc6; }
+  .punch-area.makeup .punch-btn { border-color: var(--accent); background: var(--accent); }
+  .punch-area.makeup .punch-btn.out { background: #fff; color: #95531b; }
+  .mk-banner { background: var(--accent); color: #fff; border-radius: 12px; padding: 10px 14px; margin: 0 0 14px; font-weight: 700; font-size: 17px; }
+  .mk-banner small { display: block; font-weight: 400; font-size: 13px; opacity: .95; }
+  .mk-list { margin-top: 12px; font-size: 14px; color: #95531b; }
+  .f-mk { background: #fbe3cc; color: #95531b; }
+  .mk-seg { display: block; white-space: nowrap; }
   .two-col { display: grid; grid-template-columns: 1fr 1fr; gap: 28px; }
   .field-row { display: flex; gap: 12px; }
   .field-row .field { flex: 1; }
@@ -355,7 +372,7 @@
 
 <footer class="site-footer"><div class="inner">
   <p>藥劑部教學入口網站｜中國醫藥大學附設醫院藥劑部</p>
-  <p>編製：賴苓芠、黃美珠｜v1.1｜<time datetime="2026-12">2026.12</time> 更新</p>
+  <p>編製：賴苓芠、黃美珠｜v1.2｜<time datetime="2026-12">2026.12</time> 更新</p>
 </div></footer>
 
 <div id="modalRoot"></div>
@@ -1066,7 +1083,7 @@ const hm = (t) => String(t || '').slice(0, 5);
 
 function flagsHtml(flags) {
   const cls = (f) => ['正常'].includes(f) ? 'f-ok' : ['缺勤', '未打卡'].includes(f) ? 'f-bad'
-    : ['遲到', '早退', '未打下班卡', '無排班出勤'].includes(f) ? 'f-warn' : f.includes('請假') ? 'f-leave' : 'f-plain';
+    : ['遲到', '早退', '未打下班卡', '無排班出勤'].includes(f) ? 'f-warn' : f.includes('請假') ? 'f-leave' : f === '補班' ? 'f-mk' : 'f-plain';
   return (flags || []).map((f) => `<span class="flag ${cls(f)}">${esc(f)}</span>`).join(' ');
 }
 
@@ -1118,8 +1135,46 @@ function tiles(items) {
     `<div class="tile ${tone || ''}"><span>${esc(label)}</span><b>${val == null ? '－' : esc(val)}</b></div>`).join('')}</div>`;
 }
 
+/* ----- 打卡按鈕（一般 / 補班），打卡電腦與掃碼手機共用 ----- */
+const MK = '補班';
+function mkHours(h) { return (Math.round((h || 0) * 10) / 10) + ' 小時'; }
+function mkSegText(m) { return `${hm(m.inTime)}～${m.outTime ? hm(m.outTime) : '進行中'}${m.outTime ? '（' + mkHours(m.hours) + '）' : ''}`; }
+function modeSwitch(mode) {
+  return `<div class="mode-switch"><button type="button" data-mode="一般" class="${mode === MK ? '' : 'on'}">一般上下班</button><button type="button" data-mode="${MK}" class="${mode === MK ? 'on' : ''}">補班</button></div>`;
+}
+// pre：按鈕 id 前綴；words：一般模式的按鈕文字
+function punchButtons(d, can, mode, pre, words) {
+  if (mode !== MK) {
+    return `<div class="punch-btns">
+      <button class="punch-btn" id="${pre}In" ${can && !d.inTime ? '' : 'disabled'}>
+        <span>${words.in}</span><b>${d.inTime ? hm(d.inTime) : '－－:－－'}</b><small>${d.inTime ? '已打卡' : '尚未打卡'}</small></button>
+      <button class="punch-btn out" id="${pre}Out" ${can && d.inTime ? '' : 'disabled'}>
+        <span>${d.outTime ? '更新' + words.out : words.out}</span><b>${d.outTime ? hm(d.outTime) : '－－:－－'}</b><small>${d.outTime ? '以最後一次為準' : d.inTime ? '尚未打卡' : '請先' + words.in}</small></button>
+    </div>`;
+  }
+  const ms = d.makeups || [];
+  const open = ms.filter((m) => !m.outTime).pop();
+  const last = ms[ms.length - 1];
+  return `<div class="mk-banner">補班打卡中<small>這裡打的卡只記補班時數，不算一般上下班。打錯了請聯絡管理者修改。</small></div>
+    <div class="punch-btns">
+      <button class="punch-btn" id="${pre}In" ${can && !open ? '' : 'disabled'}>
+        <span>補班開始</span><b>${open ? hm(open.inTime) : '－－:－－'}</b><small>${open ? '補班進行中' : ms.length ? '可以再開始一段' : '尚未開始'}</small></button>
+      <button class="punch-btn out" id="${pre}Out" ${can && last ? '' : 'disabled'}>
+        <span>${last && last.outTime && !open ? '更新補班結束' : '補班結束'}</span><b>${last && last.outTime ? hm(last.outTime) : '－－:－－'}</b><small>${open ? '結束時按這裡' : last ? '以最後一次為準' : '請先按補班開始'}</small></button>
+    </div>
+    ${ms.length ? `<div class="mk-list">今天的補班：${ms.map(mkSegText).join('、')}　合計 ${mkHours(d.makeupHours)}</div>` : ''}`;
+}
+function punchToast(kind, mode, res) {
+  if (mode === MK) {
+    const ms = res.day.makeups || []; const m = ms[ms.length - 1] || {};
+    return kind === 'in' ? '補班開始 ' + hm(m.inTime) : '補班結束 ' + hm(ms.filter((x) => x.outTime).map((x) => x.outTime).sort().pop());
+  }
+  return null;
+}
+
 /* ----- 實習生：打卡 ----- */
-async function attPunch(prefetched) {
+async function attPunch(prefetched, keepMode) {
+  if (!keepMode) att.punchMode = '一般'; // 每次打開打卡頁都先回到「一般」，避免誤打補班
   const ip = await getIp();
   const h = prefetched || await api('att.home', { ip });
   if (!P()) return;
@@ -1130,7 +1185,9 @@ async function attPunch(prefetched) {
       ? `<div class="ipbar ok">目前位置可以打卡（IP ${esc(h.ip.ip)}${h.ip.label ? '・' + esc(h.ip.label) : ''}）</div>`
       : `<div class="ipbar bad">目前 IP（${esc(h.ip.ip)}）不在允許打卡範圍，僅可請假與查詢紀錄。</div>`;
   const can = h.ip.allowed && !!h.ip.ip;
-  P().innerHTML = `
+  const mode = att.punchMode;
+  P().innerHTML = `<div class="punch-area ${mode === MK ? 'makeup' : ''}">
+    ${modeSwitch(mode)}
     <div class="punch-top">
       <div><div class="clock" id="attClock"></div><div class="muted" id="attDate"></div></div>
       <div class="today-sched">
@@ -1139,28 +1196,25 @@ async function attPunch(prefetched) {
       </div>
     </div>
     ${ipBox}
-    <div class="punch-btns">
-      <button class="punch-btn" id="pIn" ${can && !d.inTime ? '' : 'disabled'}>
-        <span>上班打卡</span><b>${d.inTime ? hm(d.inTime) : '－－:－－'}</b><small>${d.inTime ? '已打卡' : '尚未打卡'}</small></button>
-      <button class="punch-btn out" id="pOut" ${can && d.inTime ? '' : 'disabled'}>
-        <span>${d.outTime ? '更新下班打卡' : '下班打卡'}</span><b>${d.outTime ? hm(d.outTime) : '－－:－－'}</b><small>${d.outTime ? '以最後一次為準' : d.inTime ? '尚未打卡' : '請先打上班卡'}</small></button>
-    </div>
+    ${punchButtons(d, can, mode, 'p', { in: '上班打卡', out: '下班打卡' })}
     <div class="row-status"><span class="muted">今日狀態</span> ${flagsHtml(d.flags)}</div>
+    </div>
     ${h.extras && (h.extras.courses.length || h.extras.events.length) ? `<h3 class="sub-h">今天的課程與活動</h3><div class="day-items">
       ${h.extras.events.map((e) => `<div><span class="flag ${evTone(e.type)}">${esc(e.type)}</span> ${e.startTime ? esc(e.startTime) + '～' + esc(e.endTime) + ' ' : ''}${esc(e.title)}${e.location ? '<span class="muted">・' + esc(e.location) + '</span>' : ''}</div>`).join('')}
       ${h.extras.courses.map((c) => `<div><b>${esc(c.startTime)}～${esc(c.endTime)}</b> ${esc(c.title)}<span class="muted">${c.teacher ? '・' + esc(c.teacher) : ''}${c.location ? '・' + esc(c.location) : ''}</span></div>`).join('')}
       </div>${h.extras.courses.length ? '<p class="note">其餘時間為自修。</p>' : ''}` : ''}
     <h3 class="sub-h">本月出勤快覽</h3>
     ${tiles([['應出勤天數', s.scheduled], ['已出勤', s.present], ['請假天數', s.leave, 'tone-leave'], ['缺勤', s.absent, s.absent ? 'tone-bad' : ''],
-      ['遲到', s.late, s.late ? 'tone-warn' : ''], ['出勤率', s.rate == null ? null : s.rate + '%']])}
+      ['遲到', s.late, s.late ? 'tone-warn' : ''], ['補班時數', s.makeupHours], ['出勤率', s.rate == null ? null : s.rate + '%']])}
     ${h.pendingLeaves ? `<p class="note">你有 ${h.pendingLeaves} 張假單等待審核。</p>` : ''}`;
   tickClock();
+  document.querySelectorAll('[data-mode]').forEach((b) => b.onclick = () => { att.punchMode = b.dataset.mode; attPunch(h, true); });
   const go = async (kind) => {
     const b = $(kind === 'in' ? '#pIn' : '#pOut'); b.disabled = true;
     try {
-      const res = await api('att.punch', { kind, ip: await getIp(true) });
-      toast((kind === 'in' ? '上班' : '下班') + '打卡成功 ' + hm(kind === 'in' ? res.day.inTime : res.day.outTime));
-      attPunch(res);
+      const res = await api('att.punch', { kind, ip: await getIp(true), mode: mode === MK ? MK : '' });
+      toast(punchToast(kind, mode, res) || ((kind === 'in' ? '上班' : '下班') + '打卡成功 ' + hm(kind === 'in' ? res.day.inTime : res.day.outTime)));
+      attPunch(res, true);
     } catch (err) { toast(err.message); b.disabled = false; }
   };
   $('#pIn').onclick = () => go('in');
@@ -1236,13 +1290,17 @@ function leaveBadge(s) {
 function recordsTable(days, withFix) {
   if (!days.length) return '<p class="muted">這個月沒有排班或打卡紀錄。</p>';
   return `<div class="table-wrap"><table>
-    <thead><tr><th>日期</th><th>站別</th><th>應到～應退</th><th>上班</th><th>下班</th><th>狀態</th><th>備註</th>${withFix ? '<th></th>' : ''}</tr></thead>
+    <thead><tr><th>日期</th><th>站別</th><th>應到～應退</th><th>上班</th><th>下班</th><th>補班</th><th>狀態</th><th>備註</th>${withFix ? '<th></th>' : ''}</tr></thead>
     <tbody>${days.map((d) => `<tr>
       <td>${dayLabel(d.date)}</td><td>${esc(d.station)}</td>
       <td>${d.expStart ? esc(d.expStart) + '～' + esc(d.expEnd) : '<span class="muted">－</span>'}</td>
       <td>${esc(hm(d.inTime)) || '<span class="muted">－</span>'}</td><td>${esc(hm(d.outTime)) || '<span class="muted">－</span>'}</td>
+      <td>${(d.makeups || []).length ? d.makeups.map((m) => withFix ? `<button class="link-btn mk-seg" data-mkedit="${esc(m.id)}" data-date="${esc(d.date)}">${esc(mkSegText(m))}</button>` : `<span class="mk-seg">${esc(mkSegText(m))}</span>`).join('') : '<span class="muted">－</span>'}</td>
       <td>${flagsHtml(d.flags)}</td><td class="muted">${esc(d.leave)}${d.leave && d.note ? '・' : ''}${esc(d.note)}</td>
-      ${withFix ? `<td>${d.flags.includes('已排班') ? '' : `<button class="btn btn-line btn-sm" data-fix="${esc(d.date)}">補登</button>`}</td>` : ''}
+      ${withFix ? `<td style="white-space:nowrap">${d.flags.includes('已排班') ? '' : d.punchId
+        ? `<button class="btn btn-line btn-sm" data-pedit="${esc(d.punchId)}" data-date="${esc(d.date)}">修改</button>`
+        : `<button class="btn btn-line btn-sm" data-fix="${esc(d.date)}">補登</button>`}
+        ${d.flags.includes('已排班') ? '' : `<button class="btn btn-line btn-sm" data-mkadd="${esc(d.date)}">＋補班</button>`}</td>` : ''}
     </tr>`).join('')}</tbody></table></div>`;
 }
 
@@ -1259,7 +1317,7 @@ async function attMyRecords() {
     <div class="toolbar">${monthPicker('recMonth', r.month)}</div>
     ${tiles([['應出勤天數', s.scheduled], ['已出勤', s.present], ['請假天數', s.leave, 'tone-leave'], ['缺勤', s.absent, s.absent ? 'tone-bad' : ''],
       ['遲到', s.late, s.late ? 'tone-warn' : ''], ['早退', s.early, s.early ? 'tone-warn' : ''], ['未打下班卡', s.noOut, s.noOut ? 'tone-warn' : ''],
-      ['出勤率', s.rate == null ? null : s.rate + '%']])}
+      ['請假時數', s.leaveHours, 'tone-leave'], ['補班時數', s.makeupHours], ['出勤率', s.rate == null ? null : s.rate + '%']])}
     ${recordsTable(r.days, false)}`;
   $('#recMonth').onchange = (e) => { att.month = e.target.value; attMyRecords(); };
 }
@@ -1506,10 +1564,10 @@ async function attAdminRecords() {
   P().innerHTML = `
     <div class="toolbar">${monthPicker('recMonth', r.month)}<span class="grow"></span><span class="muted">點姓名可看每日明細與補打卡</span></div>
     ${r.students.length ? `<div class="table-wrap"><table>
-      <thead><tr><th>姓名</th><th>班級</th><th class="c">應出勤</th><th class="c">已出勤</th><th class="c">請假</th><th class="c">缺勤</th><th class="c">遲到</th><th class="c">早退</th><th class="c">未打下班卡</th><th class="c">出勤率</th></tr></thead>
+      <thead><tr><th>姓名</th><th>班級</th><th class="c">應出勤</th><th class="c">已出勤</th><th class="c">請假</th><th class="c">缺勤</th><th class="c">遲到</th><th class="c">早退</th><th class="c">未打下班卡</th><th class="c">請假時數</th><th class="c">補班時數</th><th class="c">出勤率</th></tr></thead>
       <tbody>${r.students.map((x) => { const s = x.summary; const n = (v, warn) => `<td class="c ${v && warn ? 'num-' + warn : ''}">${v}</td>`; return `<tr>
         <td><button class="link-btn" data-stu="${esc(x.account)}">${esc(x.name)}</button></td><td>${esc(x.className)}</td>
-        ${n(s.scheduled)}${n(s.present)}${n(s.leave)}${n(s.absent, 'bad')}${n(s.late, 'warn')}${n(s.early, 'warn')}${n(s.noOut, 'warn')}
+        ${n(s.scheduled)}${n(s.present)}${n(s.leave)}${n(s.absent, 'bad')}${n(s.late, 'warn')}${n(s.early, 'warn')}${n(s.noOut, 'warn')}${n(s.leaveHours || 0)}${n(s.makeupHours || 0)}
         <td class="c">${s.rate == null ? '－' : s.rate + '%'}</td></tr>`; }).join('')}</tbody></table></div>` : '<p class="muted">尚無實習生帳號。</p>'}`;
   $('#recMonth').onchange = (e) => { att.month = e.target.value; attAdminRecords(); };
   document.querySelectorAll('[data-stu]').forEach((b) => b.onclick = () => { att.recAccount = b.dataset.stu; attStudentRecords(); });
@@ -1522,6 +1580,7 @@ async function attStudentRecords(prefetched) {
     <div class="toolbar"><button class="btn btn-line btn-sm" id="recBack">← 全部實習生</button>
       <b>${esc(r.name)}</b><span class="muted">${esc(r.className)}</span>${monthPicker('recMonth', r.month)}
       <span class="grow"></span>${readOnly() ? '' : '<button class="btn btn-sm" id="fixOther">補登其他日期</button>'}</div>
+    ${tiles([['請假時數', r.summary.leaveHours, 'tone-leave'], ['補班時數', r.summary.makeupHours]])}
     ${recordsTable(r.days, !readOnly())}`;
   $('#recBack').onclick = () => { att.recAccount = null; attAdminRecords(); };
   $('#recMonth').onchange = (e) => { att.month = e.target.value; attStudentRecords(); };
@@ -1548,6 +1607,44 @@ async function attStudentRecords(prefetched) {
   };
   document.querySelectorAll('[data-fix]').forEach((b) => b.onclick = () => fix(b.dataset.fix));
   if ($('#fixOther')) $('#fixOther').onclick = () => fix('');
+  // 修改一筆打卡（可改時間、改類別「一般 / 補班」、刪除）
+  const edit = (date, rec, kind) => {
+    const isNew = !rec;
+    rec = rec || { inTime: '', outTime: '' };
+    openModal(`
+      <h2>${isNew ? '新增補班' : '修改打卡'}：${esc(r.name)}</h2>
+      <p class="muted" style="margin-top:0">${esc(dayLabel(date))}</p>
+      <div class="field"><label>類別</label><div class="radio-row">
+        <label><input type="radio" name="peKind" value="" ${kind === MK ? '' : 'checked'}>一般上下班</label>
+        <label><input type="radio" name="peKind" value="${MK}" ${kind === MK ? 'checked' : ''}>補班</label></div>
+        <p class="note">學生切錯模式打錯卡時，改這裡就好。一天只能有一筆一般上下班，補班可以有多段。</p></div>
+      <div class="field-row">
+        <div class="field"><label>開始（上班）</label><input class="input" type="time" id="peIn" value="${esc(hm(rec.inTime))}"></div>
+        <div class="field"><label>結束（下班，可留空）</label><input class="input" type="time" id="peOut" value="${esc(hm(rec.outTime))}"></div>
+      </div>
+      <div class="field"><label>原因</label><input class="input" id="peReason" placeholder="例：學生切錯模式，改為補班"></div>
+      <div class="err" id="peErr"></div>
+      <div class="modal-actions">${isNew ? '' : '<button class="btn btn-danger" id="peDel">刪除這筆</button><span class="grow"></span>'}
+        <button class="btn btn-line" id="peCancel">取消</button><button class="btn" id="peSave">儲存</button></div>`);
+    $('#peCancel').onclick = closeModal;
+    $('#peSave').onclick = async () => {
+      try {
+        const res = await api('att.savePunch', { id: rec.id || '', account: att.recAccount, date, kind: document.querySelector('input[name=peKind]:checked').value,
+          inTime: $('#peIn').value, outTime: $('#peOut').value, reason: $('#peReason').value });
+        closeModal(); toast('已儲存'); attStudentRecords(res);
+      } catch (err) { $('#peErr').textContent = err.message; }
+    };
+    if ($('#peDel')) $('#peDel').onclick = async () => {
+      if (!$('#peReason').value.trim()) { $('#peErr').textContent = '刪除也要填寫原因'; return; }
+      if (!confirmInline('peDel', '再按一次確認刪除')) return;
+      try { const res = await api('att.deletePunch', { id: rec.id, reason: $('#peReason').value }); closeModal(); toast('已刪除'); attStudentRecords(res); }
+      catch (err) { $('#peErr').textContent = err.message; }
+    };
+  };
+  const dayOf = (date) => r.days.find((x) => x.date === date) || {};
+  document.querySelectorAll('[data-pedit]').forEach((b) => b.onclick = () => { const d = dayOf(b.dataset.date); edit(d.date, { id: d.punchId, inTime: d.inTime, outTime: d.outTime }, ''); });
+  document.querySelectorAll('[data-mkedit]').forEach((b) => b.onclick = () => { const m = (dayOf(b.dataset.date).makeups || []).find((x) => x.id === b.dataset.mkedit); edit(b.dataset.date, m, MK); });
+  document.querySelectorAll('[data-mkadd]').forEach((b) => b.onclick = () => edit(b.dataset.mkadd, null, MK));
 }
 
 /* ----- 管理者：請假審核 ----- */
@@ -2091,7 +2188,9 @@ function afterLogin() {
   else loadPortal();
 }
 
-async function renderQrPunch(done) {
+let qrMode = '一般';
+async function renderQrPunch(done, keepMode) {
+  if (!keepMode && !done) qrMode = '一般';
   renderTop();
   const back = '<button class="btn btn-line" id="qrHome">回入口首頁</button>';
   const wire = () => { if ($('#qrHome')) $('#qrHome').onclick = () => { qrClear(); loadPortal(); }; };
@@ -2102,7 +2201,7 @@ async function renderQrPunch(done) {
   }
   if (done) {
     $('#app').innerHTML = `<div class="panel qr-wrap"><div class="qr-done"><span class="muted">${esc(state.user.name)}</span>
-      <b>${done.kind === 'in' ? '簽到' : '簽退'}成功 ${esc(hm(done.time))}</b><span class="muted">${esc(done.date)}</span></div>
+      <b>${done.mode === MK ? (done.kind === 'in' ? '補班開始' : '補班結束') : (done.kind === 'in' ? '簽到' : '簽退') + '成功'} ${esc(hm(done.time))}</b><span class="muted">${esc(done.date)}</span></div>
       <div class="toolbar" style="justify-content:center">${back}<button class="btn" id="qrRec">查看出勤紀錄</button></div></div>`;
     wire(); $('#qrRec').onclick = () => { qrClear(); openAttendance('records'); }; return;
   }
@@ -2112,12 +2211,14 @@ async function renderQrPunch(done) {
   }
   $('#app').innerHTML = '<div class="loading">載入中…</div>';
   let h;
-  try { h = await api('att.home', { ip: await getIp(true) }); }
+  try { h = (keepMode && keepMode.day) ? keepMode : await api('att.home', { ip: await getIp(true) }); }
   catch (e) { $('#app').innerHTML = `<div class="panel qr-wrap"><div class="ipbar bad">${esc(e.message)}</div><div class="toolbar">${back}</div></div>`; wire(); return; }
   const d = h.day;
+  const mode = qrMode;
   $('#app').innerHTML = `
-    <div class="panel qr-wrap">
+    <div class="panel qr-wrap"><div class="punch-area ${mode === MK ? 'makeup' : ''}">
       <h2 style="margin-top:0">掃碼打卡</h2>
+      ${modeSwitch(mode)}
       <div class="punch-top">
         <div><div class="clock" id="attClock"></div><div class="muted" id="attDate"></div></div>
         <div class="today-sched">
@@ -2126,13 +2227,11 @@ async function renderQrPunch(done) {
         </div>
       </div>
       <div class="qr-count" id="qrCount"></div>
-      <div class="punch-btns">
-        <button class="punch-btn" id="qIn" ${d.inTime ? 'disabled' : ''}><span>簽到</span><b>${d.inTime ? hm(d.inTime) : '－－:－－'}</b><small>${d.inTime ? '已簽到' : '上班'}</small></button>
-        <button class="punch-btn out" id="qOut" ${d.inTime ? '' : 'disabled'}><span>${d.outTime ? '更新簽退' : '簽退'}</span><b>${d.outTime ? hm(d.outTime) : '－－:－－'}</b><small>${d.outTime ? '以最後一次為準' : d.inTime ? '下班' : '請先簽到'}</small></button>
-      </div>
+      ${punchButtons(d, true, mode, 'q', { in: '簽到', out: '簽退' })}
       <div class="toolbar" style="margin-top:16px">${back}</div>
-    </div>`;
+    </div></div>`;
   wire(); tickClock();
+  document.querySelectorAll('[data-mode]').forEach((b) => b.onclick = () => { qrMode = b.dataset.mode; renderQrPunch(null, h); });
   const count = () => {
     const el = $('#qrCount'); if (!el) return;
     const q = qrPending();
@@ -2146,9 +2245,12 @@ async function renderQrPunch(done) {
     const q = qrPending(); if (!q) { count(); return; }
     const b = $(kind === 'in' ? '#qIn' : '#qOut'); b.disabled = true;
     try {
-      const res = await api('att.punch', { kind, ip: await getIp(true), ticket: q.ticket });
+      const res = await api('att.punch', { kind, ip: await getIp(true), ticket: q.ticket, mode: mode === MK ? MK : '' });
       qrClear();
-      renderQrPunch({ kind, time: kind === 'in' ? res.day.inTime : res.day.outTime, date: res.today });
+      const ms = res.day.makeups || [];
+      const t = mode === MK ? (kind === 'in' ? (ms[ms.length - 1] || {}).inTime : ms.filter((x) => x.outTime).map((x) => x.outTime).sort().pop())
+        : (kind === 'in' ? res.day.inTime : res.day.outTime);
+      renderQrPunch({ kind, mode, time: t, date: res.today });
     } catch (e) { toast(e.message); b.disabled = false; }
   };
   $('#qIn').onclick = () => go('in');
@@ -2206,7 +2308,7 @@ async function renderKiosk(key) {
 /* =========================================================
  * 使用說明（內容由 build/build-help.py 從「使用說明」資料夾的 md 檔產生，請改 md 檔再重建，不要直接改這裡）
  * ========================================================= */
-/*HELP*/const HELP = {"intro": "<p>入口網站網址：<a href=\"https://wenwen20260622.github.io/pharm-portal/\" target=\"_blank\" rel=\"noopener\">https://wenwen20260622.github.io/pharm-portal/</a></p>\n<p>聯絡窗口：藥劑部 賴苓芠，分機 12258</p>", "tabs": [{"title": "學生版（實習生）", "html": "<h2>1. 第一次登入</h2>\n<ul>\n<li>帳號是你的學號，預設密碼跟帳號相同。</li>\n<li>登入後畫面上方會提醒你修改密碼，建議改成自己的密碼（至少 8 個字元）。</li>\n</ul>\n<h2>2. 把帳號密碼存進手機（建議）</h2>\n<p>存起來之後，每天掃碼打卡時，手機會自動帶出帳號密碼，不用每次輸入。\n- iPhone：第一次登入時，畫面跳出「要儲存密碼嗎？」就按「儲存密碼」。沒有跳出來的話，到「設定 → 密碼」（新版 iOS 是「密碼」App）按「＋」手動新增，網站填入口網站網址。\n- Android：用 Chrome 登入時，畫面跳出「要儲存密碼嗎？」就按「儲存」。沒有跳出來的話，到「Chrome → 設定 → Google 密碼管理工具」手動新增。\n- 改密碼後，手機通常會問要不要更新已儲存的密碼，請按「更新」。\n- 只存在自己的手機上，不要在公用電腦的瀏覽器儲存密碼。</p>\n<h2>3. 每天打卡</h2>\n<p>方法一，掃 QR Code（建議）：\n1. 用手機相機掃描打卡站螢幕上的 QR Code。\n2. 登入自己的帳號。\n3. 按「簽到」或「簽退」。\n- 掃描後 5 分鐘內要完成，超過請重新掃描。\n- 螢幕上的 QR Code 每 30 秒換一張，拍照傳給別人很快就會失效，也請不要這樣做。</p>\n<p>方法二，用院內指定電腦打卡：\n- 在指定電腦上登入，進「實習生出缺勤管理系統」，按「上班打卡」或「下班打卡」，完成後記得登出。</p>\n<p>打卡規則：\n- 時間以系統時間為準，不設寬限，晚一分鐘就算遲到，早走就算早退。\n- 簽退可以重複按，以最後一次為準。\n- 忘記打卡或打卡失敗，請聯絡管理者補登。</p>\n<h2>4. 請假</h2>\n<ul>\n<li>出缺勤管理系統 → 請假，填寫日期、假別與原因後送出。</li>\n<li>請假要經過管理者審核，結果會顯示在請假紀錄裡。</li>\n<li>請半天假，當天應到或應退的時間會自動調整。有填補班日期的話，系統會自動排上補班，當天照一般方式打卡。</li>\n</ul>\n<h2>5. 查看自己的資料</h2>\n<ul>\n<li>打卡頁會顯示今天的班表、站別，以及今天的課程或活動。</li>\n<li>出勤紀錄可以看到每天的打卡時間、遲到早退與請假情形。</li>\n</ul>\n<h2>6. 忘記密碼</h2>\n<ol>\n<li>在登入頁按「忘記密碼？」，輸入學號。</li>\n<li>到你登記的信箱收信，30 分鐘內點信中的連結設定新密碼。連結只能用一次。</li>\n<li>信是從 cmuhlingwen@gmail.com 寄出，找不到請看垃圾郵件匣。</li>\n<li>畫面顯示「這個帳號還沒有登記信箱」的話，請聯絡藥劑部 賴苓芠（分機 12258）。</li>\n</ol>\n<h2>7. 注意事項</h2>\n<ul>\n<li>用公用電腦一定要按「登出」。閒置 15 分鐘系統也會自動登出。</li>\n<li>帳號密碼不要借給別人，也不要幫別人打卡。</li>\n</ul>"}, {"title": "藥師版", "html": "<h2>1. 登入</h2>\n<ul>\n<li>帳號是你的員工代號，預設密碼跟帳號相同，登入後建議修改密碼。</li>\n<li>可以把帳密存在自己的手機裡，做法同學生版第 2 點。</li>\n</ul>\n<h2>2. 首頁</h2>\n<ul>\n<li>登入後首頁會依你的身分顯示可以使用的工具卡片。</li>\n<li>標示「已上線」的卡片可以直接點開，「建置中」的是準備中的工具。</li>\n</ul>\n<h2>3. 訓練遊戲與成績</h2>\n<ul>\n<li>例如 UD 藥車核對訓練，從首頁卡片開啟會自動沿用入口網站的登入。</li>\n<li>練習與測驗成績會自動記錄，可以查看自己的作答紀錄。</li>\n</ul>\n<h2>4. 修改密碼與忘記密碼</h2>\n<ul>\n<li>修改密碼：畫面上方的「修改密碼」。</li>\n<li>忘記密碼：做法同學生版第 6 點。</li>\n</ul>\n<h2>5. 注意事項</h2>\n<ul>\n<li>用公用電腦記得登出，閒置 15 分鐘會自動登出。</li>\n</ul>"}, {"title": "老師版", "html": "<h2>1. 登入</h2>\n<ul>\n<li>帳號是員工代號，預設密碼跟帳號相同。</li>\n<li>為了帳號安全，老師第一次登入一定要先修改密碼才能使用。</li>\n</ul>\n<h2>2. 查看學生出勤（管理者開啟權限後才會出現）</h2>\n<ul>\n<li>畫面上方的「學生出勤」按鈕，只能看你負責的班級。</li>\n<li>今日總覽：今天誰已到、遲到、未打卡、請假。</li>\n<li>每日班表：每天每位學生在哪一站。</li>\n<li>出勤紀錄：每位學生的打卡明細與統計。</li>\n<li>請假紀錄：學生的請假與審核結果。</li>\n<li>這些內容只能查看，不能修改。需要補登或修改，請聯絡管理者。</li>\n</ul>\n<h2>3. 排班管理（有排班權限的老師才會出現）</h2>\n<ul>\n<li>畫面上方的「排班管理」，可以編輯負責班級的分組、輪點表、行事曆與每日課表。</li>\n<li>儲存後系統會自動產生每位學生的每日班表。</li>\n</ul>\n<h2>4. 成績後台</h2>\n<ul>\n<li>依管理者給的權限，查看指定遊戲與班級的學生成績，可以篩選與下載。</li>\n<li>沒有權限的項目會顯示灰色，需要時請向管理者申請。</li>\n</ul>\n<h2>5. 密碼相關</h2>\n<ul>\n<li>修改密碼與忘記密碼的做法同藥師版。</li>\n</ul>"}], "admin": "<p>聯絡窗口：藥劑部 賴苓芠，分機 12258</p>\n<h2>0. 使用說明的位置</h2>\n<ul>\n<li>一般使用說明（學生、藥師、老師）：所有帳號登入後，畫面上方綠色列的「使用說明」。</li>\n<li>管理者說明（本頁）：只有管理者帳號看得到「管理者說明」按鈕。</li>\n<li>兩份說明都要登入後才看得到按鈕。如果要給新生先看，可以把學生版另外印出或轉成 PDF 發給他們。</li>\n</ul>\n<h2>1. 帳號管理（管理後台 → 使用者帳號）</h2>\n<ul>\n<li>新增帳號：一個人可以勾多個角色（實習生、藥師、老師、管理者），實習生要選班級。</li>\n<li>批次匯入：下載名單範本（Excel 檔），填好帳號、姓名、角色、班級、信箱後上傳。角色與班級是下拉選單，帳號欄已設成文字格式，開頭的 0 不會被去掉。系統會先顯示預覽，任何一列有錯就整批不匯入，並列出是哪一列；帳號是純數字時，預覽會提醒你確認開頭的 0。</li>\n<li>補信箱：用名單上傳並勾選「更新已存在的帳號」，或逐一編輯帳號填寫。沒有信箱的人無法自己重設密碼。</li>\n<li>權限：編輯帳號時可以勾「可編輯班表的班級」（排班權限）與「可查看出勤的班級」（老師查看）。</li>\n<li>重設密碼：編輯帳號 → 「重設為預設密碼（與帳號相同）」。也可以在試算表清空那一列的「密碼雜湊」與「鹽值」。</li>\n<li>學生結訓或離開：狀態改成「停用」，不建議刪除，出勤紀錄才會保留。</li>\n<li>密碼只以雜湊儲存，任何人（包含管理者）都看不到原本的密碼。</li>\n<li>忘記密碼提示信：有人申請重設密碼時，通知信箱會收到提示信（只寫誰、何時申請）。沒登記信箱的人申請時，提示信會請你幫他重設。</li>\n</ul>\n<h2>2. 班級設定</h2>\n<ul>\n<li>每一梯開訓前先建立班級（例如「進階實習 116-1」），填好實習起訖日與應修時數。名單上的班級名稱要跟這裡一字不差。</li>\n</ul>\n<h2>3. 工具卡片與權限</h2>\n<ul>\n<li>設定首頁每張卡片的網址、對象角色、開放班級與上線狀態。</li>\n</ul>\n<h2>4. 排班</h2>\n<ul>\n<li>分組 → 輪點表 → 行事曆 → 每日課表，儲存後自動產生每日班表。</li>\n<li>新學生要先加入分組，輪點表才會幫他排班。</li>\n<li>表格最下面會合計時數，並跟應修時數比較。</li>\n</ul>\n<h2>5. 出勤管理</h2>\n<ul>\n<li>今日總覽：可依班級篩選，每 5 分鐘自動更新。</li>\n<li>出勤紀錄與補打卡：學生忘記打卡時在這裡補登。</li>\n<li>請假審核：核准或駁回，駁回時要填理由。</li>\n</ul>\n<h2>6. 打卡設定</h2>\n<ul>\n<li>打卡 IP 名單：在打卡電腦上登入，按「加入打卡名單」。名單空白代表不限制。</li>\n<li>QR 打卡站：在打卡電腦上進「打卡設定 → QR 打卡站」，按「開啟打卡站」，把網址加入書籤或設為首頁，按 F11 全螢幕。打卡站不用登入，只顯示時鐘和 QR Code。網址外流時按「重新產生網址」，舊網址立即失效。</li>\n<li>每日日報：填通知信箱，每天 9:15 左右寄出出勤狀況。忘記密碼的提示信也寄到這個信箱。</li>\n<li>半天假時間、站別與預設上下班時間。</li>\n</ul>\n<h2>7. 成績權限</h2>\n<ul>\n<li>設定每位老師可以看哪些遊戲、哪些班級的成績。</li>\n</ul>\n<h2>8. 每梯開訓檢查清單</h2>\n<ol>\n<li>建立班級。</li>\n<li>匯入帳號名單（含信箱）。</li>\n<li>把學生加入分組，排輪點表。</li>\n<li>確認打卡電腦在 IP 名單內，打卡站可以正常顯示。</li>\n<li>發學生版說明給新生。</li>\n</ol>\n<h2>9. 系統維護</h2>\n<ul>\n<li>資料都在 Google 試算表「藥劑部教學入口網站｜資料庫」，請不要改動第一列的欄位名稱。</li>\n<li>直接在試算表新增帳號時，請填「角色」與「狀態」（啟用）。狀態空白的帳號，網頁編輯時會預設為「啟用」。</li>\n<li>試算表的帳號欄已設成純文字，輸入 031297 會保留開頭的 0。如果看到帳號少了開頭的 0，直接改回正確帳號即可。</li>\n<li>程式更新與上線由 Claude 處理，資料夾 D:\\CLAUDE\\實習出勤系統規劃 的 CLAUDE.md 有完整紀錄。</li>\n<li>admin 忘記密碼：在試算表清空 admin 那一列的「密碼雜湊」與「鹽值」，再用 admin / admin 登入。</li>\n</ul>", "contact": "有任何問題，請聯絡藥劑部 賴苓芠，分機 12258。"};/*HELP*/
+/*HELP*/const HELP = {"intro": "<p>入口網站網址：<a href=\"https://wenwen20260622.github.io/pharm-portal/\" target=\"_blank\" rel=\"noopener\">https://wenwen20260622.github.io/pharm-portal/</a></p>\n<p>聯絡窗口：藥劑部 賴苓芠，分機 12258</p>", "tabs": [{"title": "學生版（實習生）", "html": "<h2>1. 第一次登入</h2>\n<ul>\n<li>帳號是你的學號，預設密碼跟帳號相同。</li>\n<li>登入後畫面上方會提醒你修改密碼，建議改成自己的密碼（至少 8 個字元）。</li>\n</ul>\n<h2>2. 把帳號密碼存進手機（建議）</h2>\n<p>存起來之後，每天掃碼打卡時，手機會自動帶出帳號密碼，不用每次輸入。\n- iPhone：第一次登入時，畫面跳出「要儲存密碼嗎？」就按「儲存密碼」。沒有跳出來的話，到「設定 → 密碼」（新版 iOS 是「密碼」App）按「＋」手動新增，網站填入口網站網址。\n- Android：用 Chrome 登入時，畫面跳出「要儲存密碼嗎？」就按「儲存」。沒有跳出來的話，到「Chrome → 設定 → Google 密碼管理工具」手動新增。\n- 改密碼後，手機通常會問要不要更新已儲存的密碼，請按「更新」。\n- 只存在自己的手機上，不要在公用電腦的瀏覽器儲存密碼。</p>\n<h2>3. 每天打卡</h2>\n<p>方法一，掃 QR Code（建議）：\n1. 用手機相機掃描打卡站螢幕上的 QR Code。\n2. 登入自己的帳號。\n3. 按「簽到」或「簽退」。\n- 掃描後 5 分鐘內要完成，超過請重新掃描。\n- 螢幕上的 QR Code 每 30 秒換一張，拍照傳給別人很快就會失效，也請不要這樣做。</p>\n<p>方法二，用院內指定電腦打卡：\n- 在指定電腦上登入，進「實習生出缺勤管理系統」，按「上班打卡」或「下班打卡」，完成後記得登出。</p>\n<p>打卡規則：\n- 時間以系統時間為準，不設寬限，晚一分鐘就算遲到，早走就算早退。\n- 簽退可以重複按，以最後一次為準。\n- 忘記打卡或打卡失敗，請聯絡管理者補登。</p>\n<p>補班打卡（下班後留下來補時數用）：\n1. 打卡畫面最上方有「一般上下班 / 補班」切換，每次打開都會先停在「一般上下班」。\n2. 要補班時切到「補班」，整個打卡畫面會變成橘色，並顯示「補班打卡中」，請確認後再按。\n3. 開始補班按「補班開始」，結束時按「補班結束」。結束可以重複按，以最後一次為準。\n4. 補班可以和正常上班在同一天，也可以一天分好幾段；補班不算遲到早退，只記錄時間與時數。\n5. 掃 QR Code 打卡的手機畫面也有同樣的切換。\n6. 切錯模式打錯卡（例如把下班卡打成補班），請聯絡管理者修改，不用重打。\n7. 請假時有填「補班日期」的整天補班，系統會自動排班，當天照「一般上下班」打卡即可。</p>\n<h2>4. 請假</h2>\n<ul>\n<li>出缺勤管理系統 → 請假，填寫日期、假別與原因後送出。</li>\n<li>請假要經過管理者審核，結果會顯示在請假紀錄裡。</li>\n<li>請半天假，當天應到或應退的時間會自動調整。有填補班日期的話，系統會自動排上補班，當天照一般方式打卡。</li>\n</ul>\n<h2>5. 查看自己的資料</h2>\n<ul>\n<li>打卡頁會顯示今天的班表、站別，以及今天的課程或活動。</li>\n<li>出勤紀錄可以看到每天的打卡時間、補班時段、遲到早退與請假情形，上方也會列出本月的請假時數與補班時數，方便確認有沒有補足。</li>\n</ul>\n<h2>6. 忘記密碼</h2>\n<ol>\n<li>在登入頁按「忘記密碼？」，輸入學號。</li>\n<li>到你登記的信箱收信，30 分鐘內點信中的連結設定新密碼。連結只能用一次。</li>\n<li>信是從 cmuhlingwen@gmail.com 寄出，找不到請看垃圾郵件匣。</li>\n<li>畫面顯示「這個帳號還沒有登記信箱」的話，請聯絡藥劑部 賴苓芠（分機 12258）。</li>\n</ol>\n<h2>7. 注意事項</h2>\n<ul>\n<li>用公用電腦一定要按「登出」。閒置 15 分鐘系統也會自動登出。</li>\n<li>帳號密碼不要借給別人，也不要幫別人打卡。</li>\n</ul>"}, {"title": "藥師版", "html": "<h2>1. 登入</h2>\n<ul>\n<li>帳號是你的員工代號，預設密碼跟帳號相同，登入後建議修改密碼。</li>\n<li>可以把帳密存在自己的手機裡，做法同學生版第 2 點。</li>\n</ul>\n<h2>2. 首頁</h2>\n<ul>\n<li>登入後首頁會依你的身分顯示可以使用的工具卡片。</li>\n<li>標示「已上線」的卡片可以直接點開，「建置中」的是準備中的工具。</li>\n</ul>\n<h2>3. 訓練遊戲與成績</h2>\n<ul>\n<li>例如 UD 藥車核對訓練，從首頁卡片開啟會自動沿用入口網站的登入。</li>\n<li>練習與測驗成績會自動記錄，可以查看自己的作答紀錄。</li>\n</ul>\n<h2>4. 修改密碼與忘記密碼</h2>\n<ul>\n<li>修改密碼：畫面上方的「修改密碼」。</li>\n<li>忘記密碼：做法同學生版第 6 點。</li>\n</ul>\n<h2>5. 注意事項</h2>\n<ul>\n<li>用公用電腦記得登出，閒置 15 分鐘會自動登出。</li>\n</ul>"}, {"title": "老師版", "html": "<h2>1. 登入</h2>\n<ul>\n<li>帳號是員工代號，預設密碼跟帳號相同。</li>\n<li>為了帳號安全，老師第一次登入一定要先修改密碼才能使用。</li>\n</ul>\n<h2>2. 查看學生出勤（管理者開啟權限後才會出現）</h2>\n<ul>\n<li>畫面上方的「學生出勤」按鈕，只能看你負責的班級。</li>\n<li>今日總覽：今天誰已到、遲到、未打卡、請假。</li>\n<li>每日班表：每天每位學生在哪一站。</li>\n<li>出勤紀錄：每位學生的打卡明細與統計。</li>\n<li>請假紀錄：學生的請假與審核結果。</li>\n<li>這些內容只能查看，不能修改。需要補登或修改，請聯絡管理者。</li>\n</ul>\n<h2>3. 排班管理（有排班權限的老師才會出現）</h2>\n<ul>\n<li>畫面上方的「排班管理」，可以編輯負責班級的分組、輪點表、行事曆與每日課表。</li>\n<li>儲存後系統會自動產生每位學生的每日班表。</li>\n</ul>\n<h2>4. 成績後台</h2>\n<ul>\n<li>依管理者給的權限，查看指定遊戲與班級的學生成績，可以篩選與下載。</li>\n<li>沒有權限的項目會顯示灰色，需要時請向管理者申請。</li>\n</ul>\n<h2>5. 密碼相關</h2>\n<ul>\n<li>修改密碼與忘記密碼的做法同藥師版。</li>\n</ul>"}], "admin": "<p>聯絡窗口：藥劑部 賴苓芠，分機 12258</p>\n<h2>0. 使用說明的位置</h2>\n<ul>\n<li>一般使用說明（學生、藥師、老師）：所有帳號登入後，畫面上方綠色列的「使用說明」。</li>\n<li>管理者說明（本頁）：只有管理者帳號看得到「管理者說明」按鈕。</li>\n<li>兩份說明都要登入後才看得到按鈕。如果要給新生先看，可以把學生版另外印出或轉成 PDF 發給他們。</li>\n</ul>\n<h2>1. 帳號管理（管理後台 → 使用者帳號）</h2>\n<ul>\n<li>新增帳號：一個人可以勾多個角色（實習生、藥師、老師、管理者），實習生要選班級。</li>\n<li>批次匯入：下載名單範本（Excel 檔），填好帳號、姓名、角色、班級、信箱後上傳。角色與班級是下拉選單，帳號欄已設成文字格式，開頭的 0 不會被去掉。系統會先顯示預覽，任何一列有錯就整批不匯入，並列出是哪一列；帳號是純數字時，預覽會提醒你確認開頭的 0。</li>\n<li>補信箱：用名單上傳並勾選「更新已存在的帳號」，或逐一編輯帳號填寫。沒有信箱的人無法自己重設密碼。</li>\n<li>權限：編輯帳號時可以勾「可編輯班表的班級」（排班權限）與「可查看出勤的班級」（老師查看）。</li>\n<li>重設密碼：編輯帳號 → 「重設為預設密碼（與帳號相同）」。也可以在試算表清空那一列的「密碼雜湊」與「鹽值」。</li>\n<li>學生結訓或離開：狀態改成「停用」，不建議刪除，出勤紀錄才會保留。</li>\n<li>密碼只以雜湊儲存，任何人（包含管理者）都看不到原本的密碼。</li>\n<li>忘記密碼提示信：有人申請重設密碼時，通知信箱會收到提示信（只寫誰、何時申請）。沒登記信箱的人申請時，提示信會請你幫他重設。</li>\n</ul>\n<h2>2. 班級設定</h2>\n<ul>\n<li>每一梯開訓前先建立班級（例如「進階實習 116-1」），填好實習起訖日與應修時數。名單上的班級名稱要跟這裡一字不差。</li>\n</ul>\n<h2>3. 工具卡片與權限</h2>\n<ul>\n<li>設定首頁每張卡片的網址、對象角色、開放班級與上線狀態。</li>\n</ul>\n<h2>4. 排班</h2>\n<ul>\n<li>分組 → 輪點表 → 行事曆 → 每日課表，儲存後自動產生每日班表。</li>\n<li>新學生要先加入分組，輪點表才會幫他排班。</li>\n<li>表格最下面會合計時數，並跟應修時數比較。</li>\n</ul>\n<h2>5. 出勤管理</h2>\n<ul>\n<li>今日總覽：可依班級篩選，每 5 分鐘自動更新。</li>\n<li>出勤紀錄與補打卡：學生忘記打卡時在這裡補登。</li>\n<li>請假審核：核准或駁回，駁回時要填理由。</li>\n<li>補班：學生在打卡畫面切到「補班」打的卡，會另外記成補班，不影響一般上下班的遲到早退判斷。出勤紀錄的「補班」欄列出每一段時間與時數，上方有本月請假時數與補班時數（請假一天以 8 小時計）。</li>\n<li>修改打卡：在學生的每日明細，按「修改」可以改一般上下班的時間；點補班時段可以修改；按「＋補班」可以幫學生新增補班。修改畫面可以把類別在「一般上下班」與「補班」之間切換（學生切錯模式時用），也可以刪除。所有修改與刪除都要填原因，會記在操作紀錄。</li>\n<li>一天只能有一筆一般上下班紀錄，補班可以有多段。</li>\n</ul>\n<h2>6. 打卡設定</h2>\n<ul>\n<li>打卡 IP 名單：在打卡電腦上登入，按「加入打卡名單」。名單空白代表不限制。</li>\n<li>QR 打卡站：在打卡電腦上進「打卡設定 → QR 打卡站」，按「開啟打卡站」，把網址加入書籤或設為首頁，按 F11 全螢幕。打卡站不用登入，只顯示時鐘和 QR Code。網址外流時按「重新產生網址」，舊網址立即失效。</li>\n<li>每日日報：填通知信箱，每天 9:15 左右寄出出勤狀況。忘記密碼的提示信也寄到這個信箱。</li>\n<li>半天假時間、站別與預設上下班時間。</li>\n</ul>\n<h2>7. 成績權限</h2>\n<ul>\n<li>設定每位老師可以看哪些遊戲、哪些班級的成績。</li>\n</ul>\n<h2>8. 每梯開訓檢查清單</h2>\n<ol>\n<li>建立班級。</li>\n<li>匯入帳號名單（含信箱）。</li>\n<li>把學生加入分組，排輪點表。</li>\n<li>確認打卡電腦在 IP 名單內，打卡站可以正常顯示。</li>\n<li>發學生版說明給新生。</li>\n</ol>\n<h2>9. 系統維護</h2>\n<ul>\n<li>資料都在 Google 試算表「藥劑部教學入口網站｜資料庫」，請不要改動第一列的欄位名稱。</li>\n<li>直接在試算表新增帳號時，請填「角色」與「狀態」（啟用）。狀態空白的帳號，網頁編輯時會預設為「啟用」。</li>\n<li>試算表的帳號欄已設成純文字，輸入 031297 會保留開頭的 0。如果看到帳號少了開頭的 0，直接改回正確帳號即可。</li>\n<li>程式更新與上線由 Claude 處理，資料夾 D:\\CLAUDE\\實習出勤系統規劃 的 CLAUDE.md 有完整紀錄。</li>\n<li>admin 忘記密碼：在試算表清空 admin 那一列的「密碼雜湊」與「鹽值」，再用 admin / admin 登入。</li>\n</ul>", "contact": "有任何問題，請聯絡藥劑部 賴苓芠，分機 12258。"};/*HELP*/
 
 function renderHelp(kind) {
   renderTop();
