@@ -302,12 +302,15 @@
   .pw-remind { background: var(--accent-soft); border-radius: 10px; padding: 10px 14px; margin-bottom: 14px; display: flex; gap: 12px; align-items: center; flex-wrap: wrap; font-size: 14px; }
 
   /* QR 打卡站與掃碼打卡 */
-  .kiosk-wrap { max-width: 640px; margin: 24px auto; text-align: center; background: #fff; border: 1px solid var(--line); border-radius: 20px; padding: 28px 24px; }
-  .kiosk-wrap h1 { margin: 0 0 6px; font-size: 26px; color: var(--brand); }
-  .kiosk-qr { width: min(420px, 80vw); aspect-ratio: 1; margin: 18px auto 12px; display: grid; place-items: center; background: #fff; }
+  .kiosk-wrap { max-width: 560px; margin: 8px auto; text-align: center; background: #fff; border: 1px solid var(--line); border-radius: 20px; padding: 16px 24px 14px; }
+  .kiosk-wrap h1 { margin: 0 0 2px; font-size: 24px; color: var(--brand); }
+  .kiosk-wrap .clock { font-size: 40px; line-height: 1.2; }
+  .kiosk-wrap p { margin: 6px 0; }
+  /* QR Code 不要太大：一般螢幕不用捲動就看得到全部資訊，手機也比較好對焦 */
+  .kiosk-qr { width: min(280px, 38vh, 80vw); aspect-ratio: 1; margin: 10px auto 8px; display: grid; place-items: center; background: #fff; }
   .kiosk-qr svg { width: 100%; height: 100%; display: block; }
   .kiosk-qr .kiosk-err { color: #a2392a; font-size: 16px; padding: 0 20px; line-height: 1.6; }
-  .kiosk-bar { height: 6px; background: var(--brand-soft); border-radius: 3px; overflow: hidden; width: min(420px, 80vw); margin: 0 auto 14px; }
+  .kiosk-bar { height: 6px; background: var(--brand-soft); border-radius: 3px; overflow: hidden; width: min(280px, 38vh, 80vw); margin: 0 auto 8px; }
   .kiosk-bar i { display: block; height: 100%; width: 100%; background: var(--accent); }
   .qr-wrap { max-width: 560px; margin: 16px auto; }
   .qr-count { font-size: 14px; color: var(--muted, #6b7a7a); margin: 6px 0 14px; }
@@ -352,7 +355,7 @@
 
 <footer class="site-footer"><div class="inner">
   <p>藥劑部教學入口網站｜中國醫藥大學附設醫院藥劑部</p>
-  <p>編製：賴苓芠、黃美珠｜v1.0｜<time datetime="2026-12">2026.12</time> 更新</p>
+  <p>編製：賴苓芠、黃美珠｜v1.1｜<time datetime="2026-12">2026.12</time> 更新</p>
 </div></footer>
 
 <div id="modalRoot"></div>
