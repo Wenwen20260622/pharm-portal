@@ -3,7 +3,9 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>藥劑部教學入口網站</title>
+<title>藥劑部教學入口網站｜實習、訓練與教學資源</title>
+<meta name="author" content="賴苓芠、黃美珠（中國醫藥大學附設醫院藥劑部）">
+<meta name="description" content="中國醫藥大學附設醫院藥劑部的教學入口網站：實習生出勤打卡、排班、訓練工具與教學資源。">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;500;700&display=swap" rel="stylesheet">
@@ -148,7 +150,22 @@
   .b-建置中 { background: #eceae4; color: #6b6a63; }
   .b-已上線 { background: #e4f1e8; color: #2f6b45; }
   .empty { background: var(--paper); border-radius: var(--radius); padding: 32px; text-align: center; color: var(--muted); }
-  .footer { text-align: center; color: var(--muted); font-size: 13px; margin-top: 48px; }
+  .site-footer { max-width: 1180px; margin: 0 auto; padding: 16px 20px 32px; }
+  .site-footer .inner { border-top: 1px solid var(--line); padding-top: 16px; font-size: 0.875rem; line-height: 1.7; color: var(--muted); text-align: center; }
+  .site-footer p { margin: 0; }
+  /* 使用說明頁 */
+  .help-wrap { max-width: 860px; margin: 0 auto; }
+  .help-wrap h1 { margin: 0 0 6px; font-size: 26px; color: var(--brand); }
+  .help-body { background: var(--paper); border: 1px solid var(--line); border-radius: var(--radius); padding: 8px 28px 24px; line-height: 1.8; }
+  .help-body h2 { font-size: 18px; color: var(--brand); margin: 24px 0 8px; padding-bottom: 6px; border-bottom: 1px solid var(--line); }
+  .help-body h3 { font-size: 16px; margin: 18px 0 6px; }
+  .help-body ul, .help-body ol { padding-left: 1.4em; margin: 6px 0 10px; }
+  .help-body li { margin: 3px 0; }
+  .help-body a { color: var(--brand); text-underline-offset: 3px; }
+  .help-body table { border-collapse: collapse; width: 100%; font-size: 14px; margin: 8px 0; }
+  .help-body th, .help-body td { border: 1px solid var(--line); padding: 6px 8px; text-align: left; vertical-align: top; }
+  .help-contact { margin-top: 16px; background: var(--brand-soft); border-radius: 10px; padding: 12px 16px; color: var(--brand); }
+  @media print { .topbar, .tabs, .site-footer, .demo-bar, .help-print { display: none !important; } .help-body { border: none; padding: 0; } }
 
   /* ===== 管理後台 ===== */
   .admin-head { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; margin-bottom: 14px; }
@@ -333,6 +350,11 @@
 
 <main id="app"><div class="loading">載入中…</div></main>
 
+<footer class="site-footer"><div class="inner">
+  <p>藥劑部教學入口網站｜中國醫藥大學附設醫院藥劑部</p>
+  <p>編製：賴苓芠、黃美珠｜v1.0｜<time datetime="2026-12">2026.12</time> 更新</p>
+</div></footer>
+
 <div id="modalRoot"></div>
 <div id="toast" class="toast hidden"></div>
 <div id="idleWarn" class="idle-warn hidden"></div>
@@ -422,8 +444,13 @@ function renderTop(mode) {
         : '<button class="btn btn-accent btn-sm" id="goAdmin">管理後台</button>') : ''}
       ${!isAdmin && (state.user.viewClasses || []).length ? '<button class="btn btn-accent btn-sm" id="goView">學生出勤</button>' : ''}
       ${!isAdmin && (state.user.editClasses || []).length ? '<button class="btn btn-accent btn-sm" id="goPlan">排班管理</button>' : ''}
+      <button class="btn btn-ghost btn-sm" id="goHelp">使用說明</button>
+      ${isAdmin ? '<button class="btn btn-ghost btn-sm" id="goHelpAdmin">管理者說明</button>' : ''}
       <button class="btn btn-ghost btn-sm" id="goPw">修改密碼</button>
       <button class="btn btn-ghost btn-sm" id="goLogout">登出</button>`;
+    // 使用說明開新分頁；用 window.open 開啟，新分頁會帶著目前的登入狀態
+    $('#goHelp').onclick = () => window.open(pageBase() + '?help=user', '_blank');
+    if ($('#goHelpAdmin')) $('#goHelpAdmin').onclick = () => window.open(pageBase() + '?help=admin', '_blank');
     $('#goPw').onclick = () => showChangePassword(false);
     $('#goLogout').onclick = logout;
     if ($('#goAdmin')) $('#goAdmin').onclick = openAdmin;
@@ -532,8 +559,7 @@ function renderPortal() {
     <div class="hero"><div><h1>${title}</h1><p>${sub}</p></div></div>
     ${state.user.mustChange ? '<div class="pw-remind">你目前使用的是預設密碼，建議修改成自己的密碼。<button class="btn btn-line btn-sm" id="pwRemind">修改密碼</button></div>' : ''}
     <nav class="sec-nav">${nav}</nav>
-    ${body}
-    <div class="footer">中國醫藥大學附設醫院 藥劑部｜藥劑部教學入口網站</div>`;
+    ${body}`;
   if ($('#pwRemind')) $('#pwRemind').onclick = () => showChangePassword(false);
   document.querySelectorAll('[data-view]').forEach((a) => a.onclick = (e) => {
     e.preventDefault();
@@ -840,17 +866,48 @@ function renderUsersAdmin() {
       <tbody>${rows}</tbody></table></div>`;
   $('#addUser').onclick = () => editUser(null);
   $('#userFilter').onchange = (e) => { state.userFilter = e.target.value; renderUsersAdmin(); };
-  $('#userTpl').onclick = () => {
-    const k = A.classes[A.classes.length - 1];
-    const csv = '\ufeff帳號,姓名,角色,班級,信箱\n' + `S1150001,王小明,實習生,${k ? k.name : '進階實習 115-1'},s1150001@example.com\nS1150002,李小華,實習生,${k ? k.name : '進階實習 115-1'},s1150002@example.com\nP12345,陳藥師,藥師,,p12345@example.com\nT23456,林老師,藥師、老師,,t23456@example.com\n`;
-    const a = document.createElement('a');
-    a.href = URL.createObjectURL(new Blob([csv], { type: 'text/csv;charset=utf-8' }));
-    a.download = '帳號名單範本.csv'; a.click();
-    setTimeout(() => URL.revokeObjectURL(a.href), 1000);
-  };
+  $('#userTpl').onclick = () => downloadUserTemplate().catch((err) => toast(err.message));
   $('#userImport').onclick = () => $('#userFile').click();
   $('#userFile').onchange = (e) => { if (e.target.files[0]) importUsers(e.target.files[0]); e.target.value = ''; };
   document.querySelectorAll('[data-edit-user]').forEach((b) => b.onclick = () => editUser(b.dataset.editUser));
+}
+
+// 名單範本：真正的 Excel 檔，角色與班級是下拉選單，帳號欄是文字格式（開頭的 0 不會被吃掉）
+const EXCELJS = 'https://cdn.jsdelivr.net/npm/exceljs@4.4.0/dist/exceljs.min.js';
+const ROLE_OPTIONS = ['實習生', '藥師', '老師', '管理者', '藥師、老師', '藥師、管理者', '藥師、老師、管理者'];
+async function downloadUserTemplate() {
+  try { await loadScriptOnce(EXCELJS); } catch (e) { throw new Error('無法載入 Excel 工具，請確認網路連線'); }
+  const classes = state.admin.classes.map((k) => k.name);
+  const k = classes[classes.length - 1] || '進階實習 115-1';
+  const wb = new ExcelJS.Workbook();
+  const ws = wb.addWorksheet('名單');
+  const opt = wb.addWorksheet('選項');
+  ws.columns = [
+    { header: '帳號', key: 'a', width: 14, style: { numFmt: '@' } },
+    { header: '姓名', key: 'n', width: 12 },
+    { header: '角色', key: 'r', width: 20 },
+    { header: '班級', key: 'c', width: 18 },
+    { header: '信箱', key: 'e', width: 30 }
+  ];
+  ws.getRow(1).font = { bold: true };
+  ws.getRow(1).fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFE3EFED' } };
+  ws.views = [{ state: 'frozen', ySplit: 1 }];
+  [['S1150001', '王小明', '實習生', k, 's1150001@example.com'], ['031297', '陳藥師', '藥師', '', 'p031297@example.com'],
+   ['T23456', '林老師', '藥師、老師', '', 't23456@example.com']].forEach((r) => ws.addRow(r));
+  opt.getCell('A1').value = '角色選項'; opt.getCell('B1').value = '班級選項';
+  ROLE_OPTIONS.forEach((r, i) => { opt.getCell(i + 2, 1).value = r; });
+  classes.forEach((c, i) => { opt.getCell(i + 2, 2).value = c; });
+  opt.state = 'hidden';
+  for (let row = 2; row <= 501; row++) ws.getCell(row, 1).numFmt = '@';
+  ws.dataValidations.add('C2:C501', { type: 'list', allowBlank: true, formulae: ['選項!$A$2:$A$' + (ROLE_OPTIONS.length + 1)],
+    showErrorMessage: true, errorTitle: '角色', error: '請從下拉選單選擇角色' });
+  if (classes.length) ws.dataValidations.add('D2:D501', { type: 'list', allowBlank: true, formulae: ['選項!$B$2:$B$' + (classes.length + 1)],
+    showErrorMessage: true, errorTitle: '班級', error: '請從下拉選單選擇班級，新班級請先在班級設定建立' });
+  const buf = await wb.xlsx.writeBuffer();
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(new Blob([buf], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' }));
+  a.download = '帳號名單範本.xlsx'; a.click();
+  setTimeout(() => URL.revokeObjectURL(a.href), 1000);
 }
 
 async function importUsers(file) {
@@ -873,6 +930,7 @@ async function importUsers(file) {
       <div class="table-wrap"><table><thead><tr><th>帳號</th><th>姓名</th><th>角色</th><th>班級</th><th>信箱</th><th></th></tr></thead>
       <tbody>${rows.slice(0, 10).map((x) => `<tr><td>${esc(x.account)}</td><td>${esc(x.name)}</td><td>${esc(x.roles)}</td><td>${esc(x.className)}</td><td>${esc(x.email) || '<span class="muted">未填</span>'}</td><td>${exists.has(x.account) ? '<span class="flag f-warn">已存在</span>' : '<span class="flag f-ok">新帳號</span>'}</td></tr>`).join('')}</tbody></table></div>
       ${dup ? '<label class="inline-check" style="margin-top:12px"><input type="checkbox" id="impUpd"> 已存在的帳號，用名單更新姓名、角色、班級與信箱（信箱沒填的保留原本的；不勾則略過，密碼都不會變）</label>' : ''}
+      ${rows.some((x) => /^\d+$/.test(x.account)) ? `<p class="note" style="margin-top:12px;color:var(--accent)">有 ${rows.filter((x) => /^\d+$/.test(x.account)).length} 筆帳號是純數字，請確認開頭的 0 沒有被 Excel 去掉（例如 031297 變成 31297）。有的話請把帳號欄改成文字格式，重新輸入後再上傳。</p>` : ''}
       ${rows.some((x) => !x.email) ? `<p class="note" style="margin-top:12px">有 ${rows.filter((x) => !x.email).length} 筆沒有填信箱，這些人忘記密碼時無法自己重設，需要由管理者協助。</p>` : ''}
       <p class="note" style="margin-top:12px">新帳號的密碼預設和帳號相同，例如帳號 S1150001 的密碼就是 S1150001。實習生和藥師登入後會看到建議改密碼的提醒；老師和管理者第一次登入必須先改。</p>
       <div class="err" id="impErr" style="white-space:pre-line"></div>
@@ -892,7 +950,9 @@ async function importUsers(file) {
 
 function editUser(account) {
   const A = state.admin;
-  const u = account ? A.users.find((x) => x.account === account) : { account: '', name: '', roles: ['實習生'], className: '', status: '啟用' };
+  const u = Object.assign({}, account ? A.users.find((x) => x.account === account) : { account: '', name: '', roles: ['實習生'], className: '', status: '啟用' });
+  if (u.status !== '停用') u.status = '啟用'; // 試算表狀態空白或打錯時，預設為啟用（否則儲存時會出錯）
+  u.roles = u.roles || [];
   const classOpts = ['<option value="">無（非實習生）</option>'].concat(A.classes.map((k) =>
     `<option value="${esc(k.name)}" ${u.className === k.name ? 'selected' : ''}>${esc(k.name)}</option>`)).join('');
   openModal(`
@@ -931,10 +991,11 @@ function editUser(account) {
     try { applyAdmin(await api('deleteUser', { account })); closeModal(); toast('已刪除帳號'); } catch (err) { $('#uErr').textContent = err.message; }
   };
   $('#uSave').onclick = async () => {
+   try {
     const user = {
       account: account || $('#uAcc').value.trim(), name: $('#uName').value.trim(), email: $('#uEmail').value.trim(),
       roles: [...document.querySelectorAll('input[name=uRole]:checked')].map((x) => x.value),
-      className: $('#uClass').value, status: document.querySelector('input[name=uStatus]:checked').value,
+      className: $('#uClass').value, status: (document.querySelector('input[name=uStatus]:checked') || { value: '啟用' }).value,
       editClasses: [...document.querySelectorAll('input[name=uEdit]:checked')].map((x) => x.value),
       viewClasses: [...document.querySelectorAll('input[name=uView]:checked')].map((x) => x.value)
     };
@@ -947,6 +1008,7 @@ function editUser(account) {
       if (account && pw) res = await api('resetPassword', { account, newPassword: pw });
       applyAdmin(res); closeModal(); toast('已儲存');
     } catch (err) { $('#uErr').textContent = err.message; $('#uSave').disabled = false; }
+   } catch (err) { $('#uErr').textContent = '畫面發生錯誤：' + err.message; $('#uSave').disabled = false; }
   };
 }
 
@@ -2138,6 +2200,41 @@ async function renderKiosk(key) {
   refresh();
 }
 
+/* =========================================================
+ * 使用說明（內容由 build/build-help.py 從「使用說明」資料夾的 md 檔產生，請改 md 檔再重建，不要直接改這裡）
+ * ========================================================= */
+/*HELP*/const HELP = {"intro": "<p>入口網站網址：<a href=\"https://wenwen20260622.github.io/pharm-portal/\" target=\"_blank\" rel=\"noopener\">https://wenwen20260622.github.io/pharm-portal/</a></p>\n<p>聯絡窗口：藥劑部 賴苓芠，分機 12258</p>", "tabs": [{"title": "學生版（實習生）", "html": "<h2>1. 第一次登入</h2>\n<ul>\n<li>帳號是你的學號，預設密碼跟帳號相同。</li>\n<li>登入後畫面上方會提醒你修改密碼，建議改成自己的密碼（至少 8 個字元）。</li>\n</ul>\n<h2>2. 把帳號密碼存進手機（建議）</h2>\n<p>存起來之後，每天掃碼打卡時，手機會自動帶出帳號密碼，不用每次輸入。\n- iPhone：第一次登入時，畫面跳出「要儲存密碼嗎？」就按「儲存密碼」。沒有跳出來的話，到「設定 → 密碼」（新版 iOS 是「密碼」App）按「＋」手動新增，網站填入口網站網址。\n- Android：用 Chrome 登入時，畫面跳出「要儲存密碼嗎？」就按「儲存」。沒有跳出來的話，到「Chrome → 設定 → Google 密碼管理工具」手動新增。\n- 改密碼後，手機通常會問要不要更新已儲存的密碼，請按「更新」。\n- 只存在自己的手機上，不要在公用電腦的瀏覽器儲存密碼。</p>\n<h2>3. 每天打卡</h2>\n<p>方法一，掃 QR Code（建議）：\n1. 用手機相機掃描打卡站螢幕上的 QR Code。\n2. 登入自己的帳號。\n3. 按「簽到」或「簽退」。\n- 掃描後 5 分鐘內要完成，超過請重新掃描。\n- 螢幕上的 QR Code 每 30 秒換一張，拍照傳給別人很快就會失效，也請不要這樣做。</p>\n<p>方法二，用院內指定電腦打卡：\n- 在指定電腦上登入，進「實習生出缺勤管理系統」，按「上班打卡」或「下班打卡」，完成後記得登出。</p>\n<p>打卡規則：\n- 時間以系統時間為準，不設寬限，晚一分鐘就算遲到，早走就算早退。\n- 簽退可以重複按，以最後一次為準。\n- 忘記打卡或打卡失敗，請聯絡管理者補登。</p>\n<h2>4. 請假</h2>\n<ul>\n<li>出缺勤管理系統 → 請假，填寫日期、假別與原因後送出。</li>\n<li>請假要經過管理者審核，結果會顯示在請假紀錄裡。</li>\n<li>請半天假，當天應到或應退的時間會自動調整。有填補班日期的話，系統會自動排上補班，當天照一般方式打卡。</li>\n</ul>\n<h2>5. 查看自己的資料</h2>\n<ul>\n<li>打卡頁會顯示今天的班表、站別，以及今天的課程或活動。</li>\n<li>出勤紀錄可以看到每天的打卡時間、遲到早退與請假情形。</li>\n</ul>\n<h2>6. 忘記密碼</h2>\n<ol>\n<li>在登入頁按「忘記密碼？」，輸入學號。</li>\n<li>到你登記的信箱收信，30 分鐘內點信中的連結設定新密碼。連結只能用一次。</li>\n<li>信是從 cmuhlingwen@gmail.com 寄出，找不到請看垃圾郵件匣。</li>\n<li>畫面顯示「這個帳號還沒有登記信箱」的話，請聯絡藥劑部 賴苓芠（分機 12258）。</li>\n</ol>\n<h2>7. 注意事項</h2>\n<ul>\n<li>用公用電腦一定要按「登出」。閒置 15 分鐘系統也會自動登出。</li>\n<li>帳號密碼不要借給別人，也不要幫別人打卡。</li>\n</ul>"}, {"title": "藥師版", "html": "<h2>1. 登入</h2>\n<ul>\n<li>帳號是你的員工代號，預設密碼跟帳號相同，登入後建議修改密碼。</li>\n<li>可以把帳密存在自己的手機裡，做法同學生版第 2 點。</li>\n</ul>\n<h2>2. 首頁</h2>\n<ul>\n<li>登入後首頁會依你的身分顯示可以使用的工具卡片。</li>\n<li>標示「已上線」的卡片可以直接點開，「建置中」的是準備中的工具。</li>\n</ul>\n<h2>3. 訓練遊戲與成績</h2>\n<ul>\n<li>例如 UD 藥車核對訓練，從首頁卡片開啟會自動沿用入口網站的登入。</li>\n<li>練習與測驗成績會自動記錄，可以查看自己的作答紀錄。</li>\n</ul>\n<h2>4. 修改密碼與忘記密碼</h2>\n<ul>\n<li>修改密碼：畫面上方的「修改密碼」。</li>\n<li>忘記密碼：做法同學生版第 6 點。</li>\n</ul>\n<h2>5. 注意事項</h2>\n<ul>\n<li>用公用電腦記得登出，閒置 15 分鐘會自動登出。</li>\n</ul>"}, {"title": "老師版", "html": "<h2>1. 登入</h2>\n<ul>\n<li>帳號是員工代號，預設密碼跟帳號相同。</li>\n<li>為了帳號安全，老師第一次登入一定要先修改密碼才能使用。</li>\n</ul>\n<h2>2. 查看學生出勤（管理者開啟權限後才會出現）</h2>\n<ul>\n<li>畫面上方的「學生出勤」按鈕，只能看你負責的班級。</li>\n<li>今日總覽：今天誰已到、遲到、未打卡、請假。</li>\n<li>每日班表：每天每位學生在哪一站。</li>\n<li>出勤紀錄：每位學生的打卡明細與統計。</li>\n<li>請假紀錄：學生的請假與審核結果。</li>\n<li>這些內容只能查看，不能修改。需要補登或修改，請聯絡管理者。</li>\n</ul>\n<h2>3. 排班管理（有排班權限的老師才會出現）</h2>\n<ul>\n<li>畫面上方的「排班管理」，可以編輯負責班級的分組、輪點表、行事曆與每日課表。</li>\n<li>儲存後系統會自動產生每位學生的每日班表。</li>\n</ul>\n<h2>4. 成績後台</h2>\n<ul>\n<li>依管理者給的權限，查看指定遊戲與班級的學生成績，可以篩選與下載。</li>\n<li>沒有權限的項目會顯示灰色，需要時請向管理者申請。</li>\n</ul>\n<h2>5. 密碼相關</h2>\n<ul>\n<li>修改密碼與忘記密碼的做法同藥師版。</li>\n</ul>"}], "admin": "<p>聯絡窗口：藥劑部 賴苓芠，分機 12258</p>\n<h2>0. 使用說明的位置</h2>\n<ul>\n<li>一般使用說明（學生、藥師、老師）：所有帳號登入後，畫面上方綠色列的「使用說明」。</li>\n<li>管理者說明（本頁）：只有管理者帳號看得到「管理者說明」按鈕。</li>\n<li>兩份說明都要登入後才看得到按鈕。如果要給新生先看，可以把學生版另外印出或轉成 PDF 發給他們。</li>\n</ul>\n<h2>1. 帳號管理（管理後台 → 使用者帳號）</h2>\n<ul>\n<li>新增帳號：一個人可以勾多個角色（實習生、藥師、老師、管理者），實習生要選班級。</li>\n<li>批次匯入：下載名單範本（Excel 檔），填好帳號、姓名、角色、班級、信箱後上傳。角色與班級是下拉選單，帳號欄已設成文字格式，開頭的 0 不會被去掉。系統會先顯示預覽，任何一列有錯就整批不匯入，並列出是哪一列；帳號是純數字時，預覽會提醒你確認開頭的 0。</li>\n<li>補信箱：用名單上傳並勾選「更新已存在的帳號」，或逐一編輯帳號填寫。沒有信箱的人無法自己重設密碼。</li>\n<li>權限：編輯帳號時可以勾「可編輯班表的班級」（排班權限）與「可查看出勤的班級」（老師查看）。</li>\n<li>重設密碼：編輯帳號 → 「重設為預設密碼（與帳號相同）」。也可以在試算表清空那一列的「密碼雜湊」與「鹽值」。</li>\n<li>學生結訓或離開：狀態改成「停用」，不建議刪除，出勤紀錄才會保留。</li>\n<li>密碼只以雜湊儲存，任何人（包含管理者）都看不到原本的密碼。</li>\n<li>忘記密碼提示信：有人申請重設密碼時，通知信箱會收到提示信（只寫誰、何時申請）。沒登記信箱的人申請時，提示信會請你幫他重設。</li>\n</ul>\n<h2>2. 班級設定</h2>\n<ul>\n<li>每一梯開訓前先建立班級（例如「進階實習 116-1」），填好實習起訖日與應修時數。名單上的班級名稱要跟這裡一字不差。</li>\n</ul>\n<h2>3. 工具卡片與權限</h2>\n<ul>\n<li>設定首頁每張卡片的網址、對象角色、開放班級與上線狀態。</li>\n</ul>\n<h2>4. 排班</h2>\n<ul>\n<li>分組 → 輪點表 → 行事曆 → 每日課表，儲存後自動產生每日班表。</li>\n<li>新學生要先加入分組，輪點表才會幫他排班。</li>\n<li>表格最下面會合計時數，並跟應修時數比較。</li>\n</ul>\n<h2>5. 出勤管理</h2>\n<ul>\n<li>今日總覽：可依班級篩選，每 5 分鐘自動更新。</li>\n<li>出勤紀錄與補打卡：學生忘記打卡時在這裡補登。</li>\n<li>請假審核：核准或駁回，駁回時要填理由。</li>\n</ul>\n<h2>6. 打卡設定</h2>\n<ul>\n<li>打卡 IP 名單：在打卡電腦上登入，按「加入打卡名單」。名單空白代表不限制。</li>\n<li>QR 打卡站：在打卡電腦上進「打卡設定 → QR 打卡站」，按「開啟打卡站」，把網址加入書籤或設為首頁，按 F11 全螢幕。打卡站不用登入，只顯示時鐘和 QR Code。網址外流時按「重新產生網址」，舊網址立即失效。</li>\n<li>每日日報：填通知信箱，每天 9:15 左右寄出出勤狀況。忘記密碼的提示信也寄到這個信箱。</li>\n<li>半天假時間、站別與預設上下班時間。</li>\n</ul>\n<h2>7. 成績權限</h2>\n<ul>\n<li>設定每位老師可以看哪些遊戲、哪些班級的成績。</li>\n</ul>\n<h2>8. 每梯開訓檢查清單</h2>\n<ol>\n<li>建立班級。</li>\n<li>匯入帳號名單（含信箱）。</li>\n<li>把學生加入分組，排輪點表。</li>\n<li>確認打卡電腦在 IP 名單內，打卡站可以正常顯示。</li>\n<li>發學生版說明給新生。</li>\n</ol>\n<h2>9. 系統維護</h2>\n<ul>\n<li>資料都在 Google 試算表「藥劑部教學入口網站｜資料庫」，請不要改動第一列的欄位名稱。</li>\n<li>直接在試算表新增帳號時，請填「角色」與「狀態」（啟用）。狀態空白的帳號，網頁編輯時會預設為「啟用」。</li>\n<li>試算表的帳號欄已設成純文字，輸入 031297 會保留開頭的 0。如果看到帳號少了開頭的 0，直接改回正確帳號即可。</li>\n<li>程式更新與上線由 Claude 處理，資料夾 D:\\CLAUDE\\實習出勤系統規劃 的 CLAUDE.md 有完整紀錄。</li>\n<li>admin 忘記密碼：在試算表清空 admin 那一列的「密碼雜湊」與「鹽值」，再用 admin / admin 登入。</li>\n</ul>", "contact": "有任何問題，請聯絡藥劑部 賴苓芠，分機 12258。"};/*HELP*/
+
+function renderHelp(kind) {
+  renderTop();
+  const isAdmin = state.user.roles.includes('管理者');
+  const head = (t) => `<div class="help-wrap"><div class="toolbar"><div class="grow"><h1>${t}</h1></div>
+    <button class="btn btn-line btn-sm help-print" onclick="window.print()">列印或存成 PDF</button></div>`;
+  if (kind === 'admin') {
+    if (!isAdmin) { $('#app').innerHTML = '<div class="empty">管理者說明只有管理者帳號可以查看。</div>'; return; }
+    $('#app').innerHTML = head('單位管理者使用說明') + `<div class="help-body">${HELP.admin || ''}</div>
+      <div class="help-contact">${esc(HELP.contact || '')}</div></div>`;
+    document.title = '管理者說明｜藥劑部教學入口網站';
+    return;
+  }
+  const tabs = HELP.tabs || [];
+  const roles = state.user.roles;
+  let cur = roles.includes('實習生') ? 0 : roles.includes('老師') ? 2 : 1;
+  if (cur >= tabs.length) cur = 0;
+  document.title = '使用說明｜藥劑部教學入口網站';
+  const draw = () => {
+    $('#app').innerHTML = head('使用說明') + `
+      <div class="tabs">${tabs.map((t, i) => `<button class="tab ${i === cur ? 'on' : ''}" data-help="${i}">${esc(t.title)}</button>`).join('')}</div>
+      <div class="help-body">${HELP.intro || ''}${tabs[cur] ? tabs[cur].html : ''}</div>
+      <div class="help-contact">${esc(HELP.contact || '')}</div></div>`;
+    document.querySelectorAll('[data-help]').forEach((b) => b.onclick = () => { cur = Number(b.dataset.help); draw(); });
+  };
+  draw();
+}
+
+// 程式出錯時至少讓使用者看得到訊息，不會變成「按了沒反應」
+window.addEventListener('error', (e) => { if (e && e.message && !/Script error/.test(e.message)) toast('畫面發生錯誤：' + e.message); });
+
 /* ===== 啟動 ===== */
 (async function start() {
   if (DEMO) {
@@ -2154,6 +2251,19 @@ async function renderKiosk(key) {
   $('#brandHome').onclick = () => { if (state.user && !new URLSearchParams(location.search).get('kiosk')) loadPortal(); };
   const params = new URLSearchParams(location.search);
   try { localStorage.removeItem('remember'); } catch (e) { /* 舊版「記住登入」留下的資料，一律清掉 */ }
+  // 使用說明分頁（登入後才看得到）
+  const helpKind = params.get('help');
+  if (helpKind) {
+    const t = store('token');
+    if (t && !DEMO) {
+      state.token = t;
+      try { const res = await api('me'); state.user = res.user; renderHelp(helpKind === 'admin' ? 'admin' : 'user'); return; }
+      catch (e) { state.token = null; store('token', null); }
+    }
+    history.replaceState(null, '', pageBase());
+    renderLogin('使用說明要登入後才能查看，請先登入');
+    return;
+  }
   // 忘記密碼信件裡的重設連結
   if (params.get('reset')) { const t = params.get('reset'); history.replaceState(null, '', pageBase()); renderReset(t); return; }
   // 打卡站畫面：不用登入
