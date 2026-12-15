@@ -336,6 +336,8 @@
   .forgot { text-align: right; margin: -4px 0 10px; font-size: 14px; }
   .ok-msg { color: var(--brand); font-size: 14px; min-height: 22px; }
 
+  /* 手機：標題列會變成兩行，固定在頂端會蓋住打卡切換等內容，改成跟著捲動 */
+  @media (max-width: 820px) { .topbar { position: static; } .sec-nav { position: static; } }
   @media (max-width: 820px) {
     .day-row { grid-template-columns: 1fr; }
     .two-col { grid-template-columns: 1fr; }
@@ -372,7 +374,7 @@
 
 <footer class="site-footer"><div class="inner">
   <p>藥劑部教學入口網站｜中國醫藥大學附設醫院藥劑部</p>
-  <p>編製：賴苓芠、黃美珠｜v1.3｜<time datetime="2026-12">2026.12</time> 更新</p>
+  <p>編製：賴苓芠、黃美珠｜v1.4｜<time datetime="2026-12">2026.12</time> 更新</p>
 </div></footer>
 
 <div id="modalRoot"></div>
