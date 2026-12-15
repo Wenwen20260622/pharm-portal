@@ -327,6 +327,10 @@
   .kiosk-qr { width: min(280px, 38vh, 80vw); aspect-ratio: 1; margin: 10px auto 8px; display: grid; place-items: center; background: #fff; }
   .kiosk-qr svg { width: 100%; height: 100%; display: block; }
   .kiosk-qr .kiosk-err { color: #a2392a; font-size: 16px; padding: 0 20px; line-height: 1.6; }
+  .kiosk-closed { display: flex; flex-direction: column; gap: 10px; align-items: center; padding: 0 16px; }
+  .kiosk-closed b { font-size: 26px; color: var(--brand); }
+  .kiosk-closed span { font-size: 18px; }
+  .kiosk-closed small { color: var(--muted); font-size: 14px; line-height: 1.6; }
   .kiosk-bar { height: 6px; background: var(--brand-soft); border-radius: 3px; overflow: hidden; width: min(280px, 38vh, 80vw); margin: 0 auto 8px; }
   .kiosk-bar i { display: block; height: 100%; width: 100%; background: var(--accent); }
   .qr-wrap { max-width: 560px; margin: 16px auto; }
@@ -374,7 +378,7 @@
 
 <footer class="site-footer"><div class="inner">
   <p>藥劑部教學入口網站｜中國醫藥大學附設醫院藥劑部</p>
-  <p>編製：賴苓芠、黃美珠｜v1.4｜<time datetime="2026-12">2026.12</time> 更新</p>
+  <p>編製：賴苓芠、黃美珠｜v1.5｜<time datetime="2026-12">2026.12</time> 更新</p>
 </div></footer>
 
 <div id="modalRoot"></div>
@@ -420,8 +424,18 @@ function toast(msg) {
 }
 
 /* ===== 與後端溝通 ===== */
+// 打卡電腦憑證：管理者在這台電腦登記後存在瀏覽器裡，打卡相關的請求都會帶上
+function punchDevice(val) {
+  try {
+    if (val === undefined) return JSON.parse(localStorage.getItem('punchDevice') || 'null');
+    if (val === null) localStorage.removeItem('punchDevice'); else localStorage.setItem('punchDevice', JSON.stringify(val));
+  } catch (e) { return null; }
+}
+
 async function api(action, data = {}) {
   const body = Object.assign({ action, token: state.token }, data);
+  const dev = /^(att|kiosk)\./.test(action) ? punchDevice() : null;
+  if (dev && dev.id) body.device = { id: dev.id, secret: dev.secret };
   let res;
   if (DEMO) {
     await new Promise((r) => setTimeout(r, 120));
@@ -1181,12 +1195,15 @@ async function attPunch(prefetched, keepMode) {
   const h = prefetched || await api('att.home', { ip });
   if (!P()) return;
   const d = h.day, s = h.summary;
-  const ipBox = !h.ip.ip
-    ? `<div class="ipbar bad">查不到這台電腦的 IP，可能是網路擋住了查詢服務。請換一台指定電腦，或聯絡管理者。</div>`
-    : h.ip.allowed
-      ? `<div class="ipbar ok">目前位置可以打卡（IP ${esc(h.ip.ip)}${h.ip.label ? '・' + esc(h.ip.label) : ''}）</div>`
-      : `<div class="ipbar bad">目前 IP（${esc(h.ip.ip)}）不在允許打卡範圍，僅可請假與查詢紀錄。</div>`;
-  const can = h.ip.allowed && !!h.ip.ip;
+  const ipBox = h.ip.via === '電腦'
+    ? `<div class="ipbar ok">這台是登記的打卡電腦（${esc(h.ip.label)}），可以打卡</div>`
+    : !h.ip.ip
+      ? `<div class="ipbar bad">查不到這台電腦的 IP，可能是網路擋住了查詢服務。請到打卡電腦打卡，或用手機掃描打卡站的 QR Code。</div>`
+      : h.ip.allowed
+        ? `<div class="ipbar ok">目前位置可以打卡（IP ${esc(h.ip.ip)}${h.ip.label ? '・' + esc(h.ip.label) : ''}）</div>`
+        : `<div class="ipbar bad">這台電腦不是打卡電腦，僅可請假與查詢紀錄。用手機打卡請掃描打卡站螢幕上的 QR Code。</div>`;
+  const po = h.punchOpen || { open: true };
+  const can = po.open && h.ip.allowed && (h.ip.via === '電腦' || !!h.ip.ip);
   const mode = att.punchMode;
   P().innerHTML = `<div class="punch-area ${mode === MK ? 'makeup' : ''}">
     ${modeSwitch(mode)}
@@ -1197,7 +1214,7 @@ async function attPunch(prefetched, keepMode) {
           : `<span class="muted">今日班表</span><b>今天沒有排班</b><span class="muted">${d.leave ? esc(d.leave) : '如有疑問請聯絡管理者'}</span>`}
       </div>
     </div>
-    ${ipBox}
+    ${po.open ? ipBox : `<div class="ipbar bad">目前不是打卡時間（今天的打卡時段：${esc(po.today)}）。需要補登請聯絡管理者。</div>`}
     ${punchButtons(d, can, mode, 'p', { in: '上班打卡', out: '下班打卡' })}
     <div class="row-status"><span class="muted">今日狀態</span> ${flagsHtml(d.flags)}</div>
     </div>
@@ -1693,16 +1710,31 @@ async function attSettings(prefetched) {
   if (!P()) return;
   const inList = r.ips.some((x) => x.ip === r.ip.ip);
   const stations = r.stations.map((s) => ({ name: s.name, start: s.start, end: s.end, active: s.active !== '否' }));
+  const myDev = punchDevice();
+  const myOk = myDev && r.ip.via === '電腦';
+  const devs = r.devices || [];
   P().innerHTML = `
+    <h3 class="sub-h" style="margin-top:0">打卡電腦</h3>
+    <p class="note">醫院對外的 IP 會變動，建議把每台打卡電腦（含 QR 打卡站）都在這裡登記：在那台電腦上用管理者帳號登入，開這一頁按「登記」。登記過的電腦不管 IP 怎麼換都可以打卡。清除瀏覽器資料或換瀏覽器後要重新登記。</p>
+    <div class="ipbar ${myOk ? 'ok' : 'bad'}" style="margin-top:8px">${myOk ? `這台電腦已登記為打卡電腦：<b>${esc(r.ip.label)}</b>` : myDev ? '這台電腦之前登記過，但登記已停用或刪除，需要重新登記才能當打卡電腦。' : '這台電腦還沒登記為打卡電腦。'}</div>
+    ${myOk ? `<div class="toolbar"><button class="btn btn-line btn-sm" id="devForget">取消這台電腦的登記</button></div>` : `<div class="field-row">
+      <div class="field"><input class="input" id="devName" placeholder="這台電腦的名稱，例：門診藥局櫃檯"></div>
+      <div class="field" style="flex:none"><button class="btn" id="devReg">把這台電腦登記為打卡電腦</button></div></div>`}
+    ${devs.length ? `<div class="table-wrap" style="margin:10px 0 24px"><table><thead><tr><th>名稱</th><th>登記者</th><th>登記時間</th><th>最後使用</th><th>狀態</th><th></th></tr></thead><tbody>
+      ${devs.map((d) => `<tr><td>${esc(d.name)}${myDev && myDev.id === d.id ? ' <span class="flag f-ok">這台</span>' : ''}</td><td class="muted">${esc(d.addedBy)}</td><td class="muted">${esc(d.addedAt)}</td>
+        <td class="muted">${esc(d.lastUsed) || '－'}</td><td>${d.status === '啟用' ? '<span class="flag f-ok">啟用</span>' : '<span class="flag f-plain">停用</span>'}</td>
+        <td style="white-space:nowrap"><button class="btn btn-line btn-sm" data-devop="${d.status === '啟用' ? '停用' : '啟用'}" data-dev="${esc(d.id)}">${d.status === '啟用' ? '停用' : '啟用'}</button>
+        <button class="btn btn-danger btn-sm" id="devdel_${esc(d.id)}" data-devop="刪除" data-dev="${esc(d.id)}">刪除</button></td></tr>`).join('')}
+    </tbody></table></div>` : '<div style="margin-bottom:24px"></div>'}
     <div class="two-col">
       <section>
-        <h3 class="sub-h" style="margin-top:0">這台電腦的 IP</h3>
+        <h3 class="sub-h" style="margin-top:0">這台電腦的 IP（輔助方式）</h3>
         <div class="ip-now"><b>${esc(r.ip.ip || '查不到')}</b>${inList ? '<span class="flag f-ok">已在打卡名單</span>' : ''}</div>
         ${r.ip.ip && !inList ? `<div class="field-row" style="margin-top:10px">
           <div class="field"><input class="input" id="ipLabel" placeholder="位置名稱，例：門診藥局櫃檯電腦"></div>
           <div class="field" style="flex:none"><button class="btn" id="ipAdd">加入打卡名單</button></div></div>` : ''}
-        <p class="note" style="margin-top:10px">${r.ips.length ? `目前限制中：只有下列 ${r.ips.length} 個 IP 可以打卡。` : '打卡名單是空的，目前任何位置都可以打卡。'}
-          醫院內很多電腦可能共用同一個對外 IP，建議在每台要打卡的電腦都開一次這個頁面確認。</p>
+        <p class="note" style="margin-top:10px">${r.ips.length ? `下列 ${r.ips.length} 個 IP 也可以打卡（和登記的打卡電腦任一個符合即可）。` : devs.length ? 'IP 名單是空的，目前只有登記的打卡電腦可以打卡。' : '打卡電腦與 IP 名單都是空的，目前任何位置都可以打卡。'}
+          醫院的對外 IP 可能會變動，也可能很多電腦共用同一個，建議以登記打卡電腦為主。</p>
         ${r.ips.length ? `<div class="table-wrap"><table><thead><tr><th>IP</th><th>位置名稱</th><th>新增者</th><th></th></tr></thead><tbody>
           ${r.ips.map((x, i) => `<tr><td>${esc(x.ip)}</td><td>${esc(x.label)}</td><td class="muted">${esc(x.addedBy)}</td><td><button class="btn btn-danger btn-sm" data-ipdel="${i}">移除</button></td></tr>`).join('')}
         </tbody></table></div>` : ''}
@@ -1714,13 +1746,21 @@ async function attSettings(prefetched) {
       </section>
       <section>
         <h3 class="sub-h" style="margin-top:0">QR 打卡站</h3>
-        <p class="note">在打卡名單內的電腦打開這個網址，畫面會顯示每 30 秒更換的 QR Code，學生用手機掃描並登入後，選擇簽到或簽退。打卡站不用登入，請只在打卡電腦上使用，不要公開分享。</p>
+        <p class="note">在登記過的打卡電腦（或 IP 名單內的電腦）打開這個網址，畫面會顯示每 30 秒更換的 QR Code，學生用手機掃描並登入後，選擇簽到或簽退。打卡站不用登入，請只在打卡電腦上使用，不要公開分享。</p>
         <div class="field-row">
           <div class="field"><input class="input" id="kUrl" readonly value="${esc(kioskUrl(r.kioskKey))}"></div>
           <div class="field" style="flex:none"><button class="btn btn-line" id="kCopy">複製</button></div>
           <div class="field" style="flex:none"><a class="btn" href="${esc(kioskUrl(r.kioskKey))}" target="_blank" rel="noopener">開啟打卡站</a></div>
         </div>
         <div class="toolbar"><button class="btn btn-danger btn-sm" id="kRegen">重新產生網址</button><span class="muted" style="font-size:13px">網址外流時使用，舊網址會立即失效</span></div>
+        <label style="font-weight:600;font-size:14px">打卡開放時段</label>
+        <p class="note" style="margin-top:2px">時段以外學生不能打卡（掃 QR Code 和打卡電腦按鈕都一樣），打卡站也不顯示 QR Code。開始和結束都留空白代表那天不開放。管理者補登、修改打卡不受影響。</p>
+        ${[['kWd', '週一到週五', r.settings.kioskWeekday], ['kSat', '週六', r.settings.kioskSat], ['kSun', '週日', r.settings.kioskSun]].map(([id, label, v]) => {
+          const [a, b] = String(v || '').split('-');
+          return `<div class="field-row" style="align-items:center"><div style="width:90px;font-size:14px">${label}</div>
+            <div class="field"><input class="input" type="time" id="${id}A" value="${esc(a || '')}"></div><span>～</span>
+            <div class="field"><input class="input" type="time" id="${id}B" value="${esc(b || '')}"></div></div>`; }).join('')}
+        <div class="toolbar"><button class="btn" id="kHoursSave">儲存開放時段</button></div>
         <h3 class="sub-h">每日出勤日報</h3>
         <div class="field"><label>通知信箱（每天 9:15 左右寄出，多個信箱用逗號分隔）</label><input class="input" id="stEmails" value="${esc(r.settings.notifyEmails)}"></div>
         <div class="field-row">
@@ -1734,6 +1774,25 @@ async function attSettings(prefetched) {
     <h3 class="sub-h">站別與預設時間</h3>
     <p class="note">批次排班時選站別，會自動帶入預設上下班時間。</p>
     <div id="stTable"></div>`;
+  if ($('#devReg')) $('#devReg').onclick = async () => {
+    try {
+      const res = await api('att.registerDevice', { name: $('#devName').value, ip });
+      punchDevice(res.device);
+      toast('已登記為打卡電腦：' + res.device.name); attSettings(await api('att.settings', { ip }));
+    } catch (err) { toast(err.message); }
+  };
+  if ($('#devForget')) $('#devForget').onclick = async () => {
+    if (!confirmInline('devForget', '再按一次確認取消登記')) return;
+    try { const res = await api('att.setDevice', { id: myDev.id, op: '刪除', ip }); punchDevice(null); toast('已取消這台電腦的登記'); attSettings(res); } catch (err) { toast(err.message); }
+  };
+  document.querySelectorAll('[data-devop]').forEach((b) => b.onclick = async () => {
+    if (b.dataset.devop === '刪除' && !confirmInline(b.id, '再按一次確認刪除')) return;
+    try {
+      const res = await api('att.setDevice', { id: b.dataset.dev, op: b.dataset.devop, ip });
+      if (b.dataset.devop === '刪除' && myDev && myDev.id === b.dataset.dev) punchDevice(null);
+      toast('已' + b.dataset.devop); attSettings(res);
+    } catch (err) { toast(err.message); }
+  });
   const saveIps = async (list) => {
     try { attSettings(await api('att.saveIps', { ips: list, ip })); toast('打卡名單已更新'); } catch (err) { toast(err.message); }
   };
@@ -1752,9 +1811,15 @@ async function attSettings(prefetched) {
     if (!confirmInline('kRegen', '再按一次確認重新產生')) return;
     try { attSettings(await api('att.kioskRegen', { ip })); toast('已重新產生，打卡電腦請改用新網址'); } catch (err) { toast(err.message); }
   };
+  const hoursOf = (id) => { const a = $('#' + id + 'A').value, b = $('#' + id + 'B').value; return a || b ? a + '-' + b : ''; };
+  const settingsBody = () => ({ notifyEmails: $('#stEmails').value, morningEnd: $('#stMorning').value, afternoonStart: $('#stAfternoon').value,
+    kioskWeekday: hoursOf('kWd'), kioskSat: hoursOf('kSat'), kioskSun: hoursOf('kSun') });
+  $('#kHoursSave').onclick = async () => {
+    try { attSettings(await api('att.saveSettings', { ip, settings: settingsBody() })); toast('開放時段已儲存'); } catch (err) { toast(err.message); }
+  };
   $('#stSave').onclick = async () => {
     try {
-      attSettings(await api('att.saveSettings', { ip, settings: { notifyEmails: $('#stEmails').value, morningEnd: $('#stMorning').value, afternoonStart: $('#stAfternoon').value } }));
+      attSettings(await api('att.saveSettings', { ip, settings: settingsBody() }));
       toast('設定已儲存');
     } catch (err) { toast(err.message); }
   };
@@ -2229,6 +2294,7 @@ async function renderQrPunch(done, keepMode) {
         </div>
       </div>
       <div class="qr-count" id="qrCount"></div>
+      ${h.punchOpen && !h.punchOpen.open ? `<div class="ipbar bad">目前不是打卡時間（今天的打卡時段：${esc(h.punchOpen.today)}），掃描時間在時段內的話仍可完成。</div>` : ''}
       ${punchButtons(d, true, mode, 'q', { in: '簽到', out: '簽退' })}
       <div class="toolbar" style="margin-top:16px">${back}</div>
     </div></div>`;
@@ -2285,11 +2351,29 @@ async function renderKiosk(key) {
     b.style.transition = 'none'; b.style.width = '100%';
     requestAnimationFrame(() => requestAnimationFrame(() => { b.style.transition = `width ${sec}s linear`; b.style.width = '0%'; }));
   };
+  // 開放時段：後台回傳時段後，時段外只在本機每分鐘檢查一次時間，不向後台要 QR Code
+  let schedule = null;
+  const tpeNow = () => {
+    const p = {}; new Intl.DateTimeFormat('en-GB', { timeZone: 'Asia/Taipei', weekday: 'short', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' })
+      .formatToParts(new Date()).forEach((x) => { p[x.type] = x.value; });
+    return { dow: ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'].indexOf(p.weekday), hm: p.hour + ':' + p.minute };
+  };
+  const rangeToday = () => { const t = tpeNow(); return t.dow === 0 ? schedule.sun : t.dow === 6 ? schedule.sat : schedule.weekday; };
+  const openNow = () => { if (!schedule) return true; const r = rangeToday(); const t = tpeNow(); if (!/^\d\d:\d\d-\d\d:\d\d$/.test(r || '')) return false; const [a, b] = r.split('-'); return t.hm >= a && t.hm < b; };
+  const showClosed = () => {
+    const r = schedule ? rangeToday() : '';
+    $('#kQr').innerHTML = `<div class="kiosk-closed"><b>目前不是打卡時間</b><span>今天的開放時段：${r ? esc(r.replace('-', '～')) : '不開放'}</span>
+      <small>平日 ${esc((schedule.weekday || '不開放').replace('-', '～'))}・週六 ${esc((schedule.sat || '不開放').replace('-', '～'))}・週日 ${esc((schedule.sun || '不開放').replace('-', '～'))}</small></div>`;
+    const b = $('#kBar'); if (b) { b.style.transition = 'none'; b.style.width = '0%'; }
+  };
   const refresh = async () => {
     if (!$('#kQr')) return;
     let next = 30;
+    if (schedule && !openNow()) { showClosed(); setTimeout(refresh, 60000); return; }
     try {
       const r = await api('kiosk.qr', { key, ip: await getIp(false) });
+      if (r.schedule) schedule = r.schedule;
+      if (r.closed) { showClosed(); setTimeout(refresh, 60000); return; }
       const qr = qrcode(0, 'M');
       qr.addData(pageBase() + '?qr=' + encodeURIComponent(r.code));
       qr.make();
@@ -2310,7 +2394,7 @@ async function renderKiosk(key) {
 /* =========================================================
  * 使用說明（內容由 build/build-help.py 從「使用說明」資料夾的 md 檔產生，請改 md 檔再重建，不要直接改這裡）
  * ========================================================= */
-/*HELP*/const HELP = {"intro": "<p>入口網站網址：<a href=\"https://wenwen20260622.github.io/pharm-portal/\" target=\"_blank\" rel=\"noopener\">https://wenwen20260622.github.io/pharm-portal/</a></p>\n<p>聯絡窗口：藥劑部 賴苓芠，分機 12258</p>", "tabs": [{"title": "學生版（實習生）", "html": "<h2>1. 第一次登入</h2>\n<ul>\n<li>帳號是你的學號，預設密碼跟帳號相同。</li>\n<li>登入後畫面上方會提醒你修改密碼，建議改成自己的密碼（至少 8 個字元）。</li>\n</ul>\n<h2>2. 把帳號密碼存進手機（建議）</h2>\n<p>存起來之後，每天掃碼打卡時，手機會自動帶出帳號密碼，不用每次輸入。\n- iPhone：第一次登入時，畫面跳出「要儲存密碼嗎？」就按「儲存密碼」。沒有跳出來的話，到「設定 → 密碼」（新版 iOS 是「密碼」App）按「＋」手動新增，網站填入口網站網址。\n- Android：用 Chrome 登入時，畫面跳出「要儲存密碼嗎？」就按「儲存」。沒有跳出來的話，到「Chrome → 設定 → Google 密碼管理工具」手動新增。\n- 改密碼後，手機通常會問要不要更新已儲存的密碼，請按「更新」。\n- 只存在自己的手機上，不要在公用電腦的瀏覽器儲存密碼。</p>\n<h2>3. 每天打卡</h2>\n<p>方法一，掃 QR Code（建議）：\n1. 用手機相機掃描打卡站螢幕上的 QR Code。\n2. 登入自己的帳號。\n3. 按「簽到」或「簽退」。\n- 掃描後 5 分鐘內要完成，超過請重新掃描。\n- 螢幕上的 QR Code 每 30 秒換一張，拍照傳給別人很快就會失效，也請不要這樣做。</p>\n<p>方法二，用院內指定電腦打卡：\n- 在指定電腦上登入，進「實習生出缺勤管理系統」，按「上班打卡」或「下班打卡」，完成後記得登出。</p>\n<p>打卡規則：\n- 時間以系統時間為準，不設寬限，晚一分鐘就算遲到，早走就算早退。\n- 簽退可以重複按，以最後一次為準。\n- 忘記打卡或打卡失敗，請聯絡管理者補登。</p>\n<p>補班打卡（下班後留下來補時數用）：\n1. 打卡畫面最上方有「一般上下班 / 補班」切換，每次打開都會先停在「一般上下班」。\n2. 要補班時切到「補班」，整個打卡畫面會變成橘色，並顯示「補班打卡中」，請確認後再按。\n3. 開始補班按「補班開始」，結束時按「補班結束」。結束可以重複按，以最後一次為準。\n4. 補班可以和正常上班在同一天，也可以一天分好幾段；補班不算遲到早退，只記錄時間與時數。\n5. 掃 QR Code 打卡的手機畫面也有同樣的切換。\n6. 切錯模式打錯卡（例如把下班卡打成補班），請聯絡管理者修改，不用重打。\n7. 請假時有填「補班日期」的整天補班，系統會自動排班，當天照「一般上下班」打卡即可。</p>\n<h2>4. 請假</h2>\n<ul>\n<li>出缺勤管理系統 → 請假，填寫日期、假別與原因後送出。</li>\n<li>請假要經過管理者審核，結果會顯示在請假紀錄裡。</li>\n<li>請半天假，當天應到或應退的時間會自動調整。有填補班日期的話，系統會自動排上補班，當天照一般方式打卡。</li>\n</ul>\n<h2>5. 查看自己的資料</h2>\n<ul>\n<li>打卡頁會顯示今天的班表、站別，以及今天的課程或活動。</li>\n<li>出勤紀錄可以看到每天的打卡時間、補班時段、遲到早退與請假情形，上方也會列出本月的請假時數與補班時數，方便確認有沒有補足。</li>\n</ul>\n<h2>6. 忘記密碼</h2>\n<ol>\n<li>在登入頁按「忘記密碼？」，輸入學號。</li>\n<li>到你登記的信箱收信，30 分鐘內點信中的連結設定新密碼。連結只能用一次。</li>\n<li>信是從 cmuhlingwen@gmail.com 寄出，找不到請看垃圾郵件匣。</li>\n<li>畫面顯示「這個帳號還沒有登記信箱」的話，請聯絡藥劑部 賴苓芠（分機 12258）。</li>\n</ol>\n<h2>7. 注意事項</h2>\n<ul>\n<li>用公用電腦一定要按「登出」。閒置 15 分鐘系統也會自動登出。</li>\n<li>帳號密碼不要借給別人，也不要幫別人打卡。</li>\n</ul>"}, {"title": "藥師版", "html": "<h2>1. 登入</h2>\n<ul>\n<li>帳號是你的員工代號，預設密碼跟帳號相同，登入後建議修改密碼。</li>\n<li>可以把帳密存在自己的手機裡，做法同學生版第 2 點。</li>\n</ul>\n<h2>2. 首頁</h2>\n<ul>\n<li>登入後首頁會依你的身分顯示可以使用的工具卡片。</li>\n<li>標示「已上線」的卡片可以直接點開，「建置中」的是準備中的工具。</li>\n</ul>\n<h2>3. 訓練遊戲與成績</h2>\n<ul>\n<li>例如 UD 藥車核對訓練，從首頁卡片開啟會自動沿用入口網站的登入。</li>\n<li>練習與測驗成績會自動記錄，可以查看自己的作答紀錄。</li>\n</ul>\n<h2>4. 修改密碼與忘記密碼</h2>\n<ul>\n<li>修改密碼：畫面上方的「修改密碼」。</li>\n<li>忘記密碼：做法同學生版第 6 點。</li>\n</ul>\n<h2>5. 注意事項</h2>\n<ul>\n<li>用公用電腦記得登出，閒置 15 分鐘會自動登出。</li>\n</ul>"}, {"title": "老師版", "html": "<h2>1. 登入</h2>\n<ul>\n<li>帳號是員工代號，預設密碼跟帳號相同。</li>\n<li>為了帳號安全，老師第一次登入一定要先修改密碼才能使用。</li>\n</ul>\n<h2>2. 查看學生出勤（管理者開啟權限後才會出現）</h2>\n<ul>\n<li>畫面上方的「學生出勤」按鈕，只能看你負責的班級。</li>\n<li>今日總覽：今天誰已到、遲到、未打卡、請假。</li>\n<li>每日班表：每天每位學生在哪一站。</li>\n<li>出勤紀錄：每位學生的打卡明細與統計。</li>\n<li>請假紀錄：學生的請假與審核結果。</li>\n<li>這些內容只能查看，不能修改。需要補登或修改，請聯絡管理者。</li>\n</ul>\n<h2>3. 排班管理（有排班權限的老師才會出現）</h2>\n<ul>\n<li>畫面上方的「排班管理」，可以編輯負責班級的分組、輪點表、行事曆與每日課表。</li>\n<li>儲存後系統會自動產生每位學生的每日班表。</li>\n</ul>\n<h2>4. 成績後台</h2>\n<ul>\n<li>依管理者給的權限，查看指定遊戲與班級的學生成績，可以篩選與下載。</li>\n<li>沒有權限的項目會顯示灰色，需要時請向管理者申請。</li>\n</ul>\n<h2>5. 密碼相關</h2>\n<ul>\n<li>修改密碼與忘記密碼的做法同藥師版。</li>\n</ul>"}], "admin": "<p>聯絡窗口：藥劑部 賴苓芠，分機 12258</p>\n<h2>0. 使用說明的位置</h2>\n<ul>\n<li>一般使用說明（學生、藥師、老師）：所有帳號登入後，畫面上方綠色列的「使用說明」。</li>\n<li>管理者說明（本頁）：只有管理者帳號看得到「管理者說明」按鈕。</li>\n<li>兩份說明都要登入後才看得到按鈕。如果要給新生先看，可以把學生版另外印出或轉成 PDF 發給他們。</li>\n</ul>\n<h2>1. 帳號管理（管理後台 → 使用者帳號）</h2>\n<ul>\n<li>新增帳號：一個人可以勾多個角色（實習生、藥師、老師、管理者），實習生要選班級。</li>\n<li>批次匯入：下載名單範本（Excel 檔），填好帳號、姓名、角色、班級、信箱後上傳。角色與班級是下拉選單，帳號欄已設成文字格式，開頭的 0 不會被去掉。系統會先顯示預覽，任何一列有錯就整批不匯入，並列出是哪一列；帳號是純數字時，預覽會提醒你確認開頭的 0。</li>\n<li>補信箱：用名單上傳並勾選「更新已存在的帳號」，或逐一編輯帳號填寫。沒有信箱的人無法自己重設密碼。</li>\n<li>權限：編輯帳號時可以勾「可編輯班表的班級」（排班權限）與「可查看出勤的班級」（老師查看）。</li>\n<li>重設密碼：編輯帳號 → 「重設為預設密碼（與帳號相同）」。也可以在試算表清空那一列的「密碼雜湊」與「鹽值」。</li>\n<li>學生結訓或離開：狀態改成「停用」，不建議刪除，出勤紀錄才會保留。</li>\n<li>密碼只以雜湊儲存，任何人（包含管理者）都看不到原本的密碼。</li>\n<li>忘記密碼提示信：有人申請重設密碼時，通知信箱會收到提示信（只寫誰、何時申請）。沒登記信箱的人申請時，提示信會請你幫他重設。</li>\n</ul>\n<h2>2. 班級設定</h2>\n<ul>\n<li>每一梯開訓前先建立班級（例如「進階實習 116-1」），填好實習起訖日與應修時數。名單上的班級名稱要跟這裡一字不差。</li>\n</ul>\n<h2>3. 工具卡片與權限</h2>\n<ul>\n<li>設定首頁每張卡片的網址、對象角色、開放班級與上線狀態。</li>\n</ul>\n<h2>4. 排班</h2>\n<ul>\n<li>分組 → 輪點表 → 行事曆 → 每日課表，儲存後自動產生每日班表。</li>\n<li>新學生要先加入分組，輪點表才會幫他排班。</li>\n<li>表格最下面會合計時數，並跟應修時數比較。</li>\n</ul>\n<h2>5. 出勤管理</h2>\n<ul>\n<li>今日總覽：可依班級篩選，每 5 分鐘自動更新。</li>\n<li>出勤紀錄與補打卡：學生忘記打卡時在這裡補登。</li>\n<li>請假審核：核准或駁回，駁回時要填理由。</li>\n<li>補班：學生在打卡畫面切到「補班」打的卡，會另外記成補班，不影響一般上下班的遲到早退判斷。出勤紀錄的「補班」欄列出每一段時間與時數，上方有本月請假時數與補班時數（請假一天以 8 小時計）。</li>\n<li>修改打卡：在學生的每日明細，按「修改」可以改一般上下班的時間；點補班時段可以修改；按「＋補班」可以幫學生新增補班。修改畫面可以把類別在「一般上下班」與「補班」之間切換（學生切錯模式時用），也可以刪除。所有修改與刪除都要填原因，會記在操作紀錄。</li>\n<li>一天只能有一筆一般上下班紀錄，補班可以有多段。</li>\n</ul>\n<h2>6. 打卡設定</h2>\n<ul>\n<li>打卡 IP 名單：在打卡電腦上登入，按「加入打卡名單」。名單空白代表不限制。</li>\n<li>QR 打卡站：在打卡電腦上進「打卡設定 → QR 打卡站」，按「開啟打卡站」，把網址加入書籤或設為首頁，按 F11 全螢幕。打卡站不用登入，只顯示時鐘和 QR Code。網址外流時按「重新產生網址」，舊網址立即失效。</li>\n<li>每日日報：填通知信箱，每天 9:15 左右寄出出勤狀況。忘記密碼的提示信也寄到這個信箱。</li>\n<li>半天假時間、站別與預設上下班時間。</li>\n</ul>\n<h2>7. 成績權限</h2>\n<ul>\n<li>設定每位老師可以看哪些遊戲、哪些班級的成績。</li>\n</ul>\n<h2>8. 每梯開訓檢查清單</h2>\n<ol>\n<li>建立班級。</li>\n<li>匯入帳號名單（含信箱）。</li>\n<li>把學生加入分組，排輪點表。</li>\n<li>確認打卡電腦在 IP 名單內，打卡站可以正常顯示。</li>\n<li>發學生版說明給新生。</li>\n</ol>\n<h2>9. 系統維護</h2>\n<ul>\n<li>資料都在 Google 試算表「藥劑部教學入口網站｜資料庫」，請不要改動第一列的欄位名稱。</li>\n<li>直接在試算表新增帳號時，「角色」「班級」「狀態」「需改密碼」都有下拉選單可以選；選錯或打錯只會在儲存格角落顯示紅色警告。請至少填「角色」與「狀態」（啟用），實習生還要選班級。狀態空白的帳號，網頁編輯時會預設為「啟用」。</li>\n<li>試算表的帳號欄已設成純文字，輸入 031297 會保留開頭的 0。如果看到帳號少了開頭的 0，直接改回正確帳號即可。</li>\n<li>程式更新與上線由 Claude 處理，資料夾 D:\\CLAUDE\\實習出勤系統規劃 的 CLAUDE.md 有完整紀錄。</li>\n<li>admin 忘記密碼：在試算表清空 admin 那一列的「密碼雜湊」與「鹽值」，再用 admin / admin 登入。</li>\n</ul>", "contact": "有任何問題，請聯絡藥劑部 賴苓芠，分機 12258。"};/*HELP*/
+/*HELP*/const HELP = {"intro": "<p>入口網站網址：<a href=\"https://wenwen20260622.github.io/pharm-portal/\" target=\"_blank\" rel=\"noopener\">https://wenwen20260622.github.io/pharm-portal/</a></p>\n<p>聯絡窗口：藥劑部 賴苓芠，分機 12258</p>", "tabs": [{"title": "學生版（實習生）", "html": "<h2>1. 第一次登入</h2>\n<ul>\n<li>帳號是你的學號，預設密碼跟帳號相同。</li>\n<li>登入後畫面上方會提醒你修改密碼，建議改成自己的密碼（至少 8 個字元）。</li>\n</ul>\n<h2>2. 把帳號密碼存進手機（建議）</h2>\n<p>存起來之後，每天掃碼打卡時，手機會自動帶出帳號密碼，不用每次輸入。\n- iPhone：第一次登入時，畫面跳出「要儲存密碼嗎？」就按「儲存密碼」。沒有跳出來的話，到「設定 → 密碼」（新版 iOS 是「密碼」App）按「＋」手動新增，網站填入口網站網址。\n- Android：用 Chrome 登入時，畫面跳出「要儲存密碼嗎？」就按「儲存」。沒有跳出來的話，到「Chrome → 設定 → Google 密碼管理工具」手動新增。\n- 改密碼後，手機通常會問要不要更新已儲存的密碼，請按「更新」。\n- 只存在自己的手機上，不要在公用電腦的瀏覽器儲存密碼。</p>\n<h2>3. 每天打卡</h2>\n<p>方法一，掃 QR Code（建議）：\n1. 用手機相機掃描打卡站螢幕上的 QR Code。\n2. 登入自己的帳號。\n3. 按「簽到」或「簽退」。\n- 掃描後 5 分鐘內要完成，超過請重新掃描。\n- 螢幕上的 QR Code 每 30 秒換一張，拍照傳給別人很快就會失效，也請不要這樣做。</p>\n<p>方法二，用院內的打卡電腦打卡：\n- 在管理者登記過的打卡電腦上登入，進「實習生出缺勤管理系統」，按「上班打卡」或「下班打卡」，完成後記得登出。\n- 打卡電腦請用固定的瀏覽器（例如 Chrome）打開入口網站，換瀏覽器或用無痕模式會被當成一般電腦，不能打卡。\n- 用自己的手機或其他電腦直接登入，只能請假和查紀錄，不能按鈕打卡；手機請一律用掃 QR Code 的方式。</p>\n<p>打卡時段：\n- 週一到週五 07:30～21:15，週六 07:30～15:45，週日不開放。\n- 時段以外不能打卡（掃 QR Code 和打卡電腦都一樣），打卡站也不會顯示 QR Code。真的需要時請聯絡管理者補登。</p>\n<p>打卡規則：\n- 時間以系統時間為準，不設寬限，晚一分鐘就算遲到，早走就算早退。\n- 簽退可以重複按，以最後一次為準。\n- 忘記打卡或打卡失敗，請聯絡管理者補登。</p>\n<p>補班打卡（下班後留下來補時數用）：\n1. 打卡畫面最上方有「一般上下班 / 補班」切換，每次打開都會先停在「一般上下班」。\n2. 要補班時切到「補班」，整個打卡畫面會變成橘色，並顯示「補班打卡中」，請確認後再按。\n3. 開始補班按「補班開始」，結束時按「補班結束」。結束可以重複按，以最後一次為準。\n4. 補班可以和正常上班在同一天，也可以一天分好幾段；補班不算遲到早退，只記錄時間與時數。\n5. 掃 QR Code 打卡的手機畫面也有同樣的切換。\n6. 切錯模式打錯卡（例如把下班卡打成補班），請聯絡管理者修改，不用重打。\n7. 請假時有填「補班日期」的整天補班，系統會自動排班，當天照「一般上下班」打卡即可。</p>\n<h2>4. 請假</h2>\n<ul>\n<li>出缺勤管理系統 → 請假，填寫日期、假別與原因後送出。</li>\n<li>請假要經過管理者審核，結果會顯示在請假紀錄裡。</li>\n<li>請半天假，當天應到或應退的時間會自動調整。有填補班日期的話，系統會自動排上補班，當天照一般方式打卡。</li>\n</ul>\n<h2>5. 查看自己的資料</h2>\n<ul>\n<li>打卡頁會顯示今天的班表、站別，以及今天的課程或活動。</li>\n<li>出勤紀錄可以看到每天的打卡時間、補班時段、遲到早退與請假情形，上方也會列出本月的請假時數與補班時數，方便確認有沒有補足。</li>\n</ul>\n<h2>6. 忘記密碼</h2>\n<ol>\n<li>在登入頁按「忘記密碼？」，輸入學號。</li>\n<li>到你登記的信箱收信，30 分鐘內點信中的連結設定新密碼。連結只能用一次。</li>\n<li>信是從 cmuhlingwen@gmail.com 寄出，找不到請看垃圾郵件匣。</li>\n<li>畫面顯示「這個帳號還沒有登記信箱」的話，請聯絡藥劑部 賴苓芠（分機 12258）。</li>\n</ol>\n<h2>7. 注意事項</h2>\n<ul>\n<li>用公用電腦一定要按「登出」。閒置 15 分鐘系統也會自動登出。</li>\n<li>帳號密碼不要借給別人，也不要幫別人打卡。</li>\n</ul>"}, {"title": "藥師版", "html": "<h2>1. 登入</h2>\n<ul>\n<li>帳號是你的員工代號，預設密碼跟帳號相同，登入後建議修改密碼。</li>\n<li>可以把帳密存在自己的手機裡，做法同學生版第 2 點。</li>\n</ul>\n<h2>2. 首頁</h2>\n<ul>\n<li>登入後首頁會依你的身分顯示可以使用的工具卡片。</li>\n<li>標示「已上線」的卡片可以直接點開，「建置中」的是準備中的工具。</li>\n</ul>\n<h2>3. 訓練遊戲與成績</h2>\n<ul>\n<li>例如 UD 藥車核對訓練，從首頁卡片開啟會自動沿用入口網站的登入。</li>\n<li>練習與測驗成績會自動記錄，可以查看自己的作答紀錄。</li>\n</ul>\n<h2>4. 修改密碼與忘記密碼</h2>\n<ul>\n<li>修改密碼：畫面上方的「修改密碼」。</li>\n<li>忘記密碼：做法同學生版第 6 點。</li>\n</ul>\n<h2>5. 注意事項</h2>\n<ul>\n<li>用公用電腦記得登出，閒置 15 分鐘會自動登出。</li>\n</ul>"}, {"title": "老師版", "html": "<h2>1. 登入</h2>\n<ul>\n<li>帳號是員工代號，預設密碼跟帳號相同。</li>\n<li>為了帳號安全，老師第一次登入一定要先修改密碼才能使用。</li>\n</ul>\n<h2>2. 查看學生出勤（管理者開啟權限後才會出現）</h2>\n<ul>\n<li>畫面上方的「學生出勤」按鈕，只能看你負責的班級。</li>\n<li>今日總覽：今天誰已到、遲到、未打卡、請假。</li>\n<li>每日班表：每天每位學生在哪一站。</li>\n<li>出勤紀錄：每位學生的打卡明細與統計。</li>\n<li>請假紀錄：學生的請假與審核結果。</li>\n<li>這些內容只能查看，不能修改。需要補登或修改，請聯絡管理者。</li>\n</ul>\n<h2>3. 排班管理（有排班權限的老師才會出現）</h2>\n<ul>\n<li>畫面上方的「排班管理」，可以編輯負責班級的分組、輪點表、行事曆與每日課表。</li>\n<li>儲存後系統會自動產生每位學生的每日班表。</li>\n</ul>\n<h2>4. 成績後台</h2>\n<ul>\n<li>依管理者給的權限，查看指定遊戲與班級的學生成績，可以篩選與下載。</li>\n<li>沒有權限的項目會顯示灰色，需要時請向管理者申請。</li>\n</ul>\n<h2>5. 密碼相關</h2>\n<ul>\n<li>修改密碼與忘記密碼的做法同藥師版。</li>\n</ul>"}], "admin": "<p>聯絡窗口：藥劑部 賴苓芠，分機 12258</p>\n<h2>0. 使用說明的位置</h2>\n<ul>\n<li>一般使用說明（學生、藥師、老師）：所有帳號登入後，畫面上方綠色列的「使用說明」。</li>\n<li>管理者說明（本頁）：只有管理者帳號看得到「管理者說明」按鈕。</li>\n<li>兩份說明都要登入後才看得到按鈕。如果要給新生先看，可以把學生版另外印出或轉成 PDF 發給他們。</li>\n</ul>\n<h2>1. 帳號管理（管理後台 → 使用者帳號）</h2>\n<ul>\n<li>新增帳號：一個人可以勾多個角色（實習生、藥師、老師、管理者），實習生要選班級。</li>\n<li>批次匯入：下載名單範本（Excel 檔），填好帳號、姓名、角色、班級、信箱後上傳。角色與班級是下拉選單，帳號欄已設成文字格式，開頭的 0 不會被去掉。系統會先顯示預覽，任何一列有錯就整批不匯入，並列出是哪一列；帳號是純數字時，預覽會提醒你確認開頭的 0。</li>\n<li>補信箱：用名單上傳並勾選「更新已存在的帳號」，或逐一編輯帳號填寫。沒有信箱的人無法自己重設密碼。</li>\n<li>權限：編輯帳號時可以勾「可編輯班表的班級」（排班權限）與「可查看出勤的班級」（老師查看）。</li>\n<li>重設密碼：編輯帳號 → 「重設為預設密碼（與帳號相同）」。也可以在試算表清空那一列的「密碼雜湊」與「鹽值」。</li>\n<li>學生結訓或離開：狀態改成「停用」，不建議刪除，出勤紀錄才會保留。</li>\n<li>密碼只以雜湊儲存，任何人（包含管理者）都看不到原本的密碼。</li>\n<li>忘記密碼提示信：有人申請重設密碼時，通知信箱會收到提示信（只寫誰、何時申請）。沒登記信箱的人申請時，提示信會請你幫他重設。</li>\n</ul>\n<h2>2. 班級設定</h2>\n<ul>\n<li>每一梯開訓前先建立班級（例如「進階實習 116-1」），填好實習起訖日與應修時數。名單上的班級名稱要跟這裡一字不差。</li>\n</ul>\n<h2>3. 工具卡片與權限</h2>\n<ul>\n<li>設定首頁每張卡片的網址、對象角色、開放班級與上線狀態。</li>\n</ul>\n<h2>4. 排班</h2>\n<ul>\n<li>分組 → 輪點表 → 行事曆 → 每日課表，儲存後自動產生每日班表。</li>\n<li>新學生要先加入分組，輪點表才會幫他排班。</li>\n<li>表格最下面會合計時數，並跟應修時數比較。</li>\n</ul>\n<h2>5. 出勤管理</h2>\n<ul>\n<li>今日總覽：可依班級篩選，每 5 分鐘自動更新。</li>\n<li>出勤紀錄與補打卡：學生忘記打卡時在這裡補登。</li>\n<li>請假審核：核准或駁回，駁回時要填理由。</li>\n<li>補班：學生在打卡畫面切到「補班」打的卡，會另外記成補班，不影響一般上下班的遲到早退判斷。出勤紀錄的「補班」欄列出每一段時間與時數，上方有本月請假時數與補班時數（請假一天以 8 小時計）。</li>\n<li>修改打卡：在學生的每日明細，按「修改」可以改一般上下班的時間；點補班時段可以修改；按「＋補班」可以幫學生新增補班。修改畫面可以把類別在「一般上下班」與「補班」之間切換（學生切錯模式時用），也可以刪除。所有修改與刪除都要填原因，會記在操作紀錄。</li>\n<li>一天只能有一筆一般上下班紀錄，補班可以有多段。</li>\n</ul>\n<h2>6. 打卡設定</h2>\n<h3>打卡電腦（主要方式）</h3>\n<p>醫院對外的 IP 會變動，同一台電腦也可能出現不同 IP，所以打卡位置以「登記打卡電腦」為主。\n1. 到要當打卡電腦的那台電腦，用管理者帳號登入入口網站（固定用同一個瀏覽器，例如 Chrome）。\n2. 進「實習生出缺勤管理系統 → 打卡設定」，在「打卡電腦」輸入名稱（例如「門診藥局櫃檯」），按「把這台電腦登記為打卡電腦」。\n3. 畫面顯示「這台電腦已登記為打卡電腦」後，<strong>馬上登出</strong>管理者帳號。\n4. 登記後建議重開機一次，再進打卡設定確認還是「已登記」。如果每次重開機就消失，代表那台電腦會自動清除瀏覽器資料（例如裝了還原卡），請改用 IP 名單或請資訊室協助。\n- 登記過的電腦不管 IP 怎麼換都可以打卡，打卡紀錄會記下「電腦：名稱」，看得出學生在哪一台打卡。\n- 清除瀏覽器資料、換瀏覽器、無痕模式、換 Windows 帳號，都要重新登記。建議在打卡電腦旁貼「請用 Chrome 打開入口網站」。\n- 清單裡可以看到每台的登記時間與最後使用時間，電腦報廢、送修或懷疑憑證外流時，按「停用」或「刪除」，再重新登記即可。</p>\n<h3>IP 名單（輔助方式）</h3>\n<ul>\n<li>在電腦上登入，按「加入打卡名單」，或手動輸入 IP。登記的打卡電腦或 IP 名單，任一個符合就可以打卡。</li>\n<li>注意：醫院很多電腦共用對外 IP，名單裡有醫院的 IP 時，同網路的其他電腦（甚至院內 Wi-Fi 的手機）也能打卡。打卡電腦都登記好、運作穩定後，建議把 IP 名單清空。</li>\n<li>打卡電腦與 IP 名單都空白時，代表不限制位置。</li>\n</ul>\n<h3>QR 打卡站</h3>\n<ul>\n<li>在登記過的打卡電腦上進「打卡設定 → QR 打卡站」，按「開啟打卡站」，把網址加入書籤或設為首頁，按 F11 全螢幕。打卡站不用登入，只顯示時鐘和 QR Code（每 30 秒更換）。</li>\n<li>網址外流時按「重新產生網址」，舊網址立即失效。</li>\n</ul>\n<h3>打卡開放時段</h3>\n<ul>\n<li>目前設定：週一到週五 07:30～21:15，週六 07:30～15:45，週日不開放。可在「打卡開放時段」修改，開始與結束都留空白代表那天不開放。</li>\n<li>時段以外學生不能打卡（QR 掃碼與打卡電腦都一樣），打卡站顯示「目前不是打卡時間」，也不會向後台要 QR Code，晚上忘記關也沒關係。</li>\n<li>管理者補登、修改打卡不受時段限制。</li>\n</ul>\n<h3>其他</h3>\n<ul>\n<li>每日日報：填通知信箱，每天 9:15 左右寄出出勤狀況。忘記密碼的提示信也寄到這個信箱。</li>\n<li>半天假時間、站別與預設上下班時間。</li>\n</ul>\n<h2>7. 成績權限</h2>\n<ul>\n<li>設定每位老師可以看哪些遊戲、哪些班級的成績。</li>\n</ul>\n<h2>8. 每梯開訓檢查清單</h2>\n<ol>\n<li>建立班級。</li>\n<li>匯入帳號名單（含信箱）。</li>\n<li>把學生加入分組，排輪點表。</li>\n<li>確認打卡電腦都已登記（或在 IP 名單內），打卡站可以正常顯示。</li>\n<li>發學生版說明給新生。</li>\n</ol>\n<h2>9. 系統維護</h2>\n<ul>\n<li>資料都在 Google 試算表「藥劑部教學入口網站｜資料庫」，請不要改動第一列的欄位名稱。</li>\n<li>直接在試算表新增帳號時，「角色」「班級」「狀態」「需改密碼」都有下拉選單可以選；選錯或打錯只會在儲存格角落顯示紅色警告。請至少填「角色」與「狀態」（啟用），實習生還要選班級。狀態空白的帳號，網頁編輯時會預設為「啟用」。</li>\n<li>試算表的帳號欄已設成純文字，輸入 031297 會保留開頭的 0。如果看到帳號少了開頭的 0，直接改回正確帳號即可。</li>\n<li>程式更新與上線由 Claude 處理，資料夾 D:\\CLAUDE\\實習出勤系統規劃 的 CLAUDE.md 有完整紀錄。</li>\n<li>admin 忘記密碼：在試算表清空 admin 那一列的「密碼雜湊」與「鹽值」，再用 admin / admin 登入。</li>\n</ul>", "contact": "有任何問題，請聯絡藥劑部 賴苓芠，分機 12258。"};/*HELP*/
 
 function renderHelp(kind) {
   renderTop();
