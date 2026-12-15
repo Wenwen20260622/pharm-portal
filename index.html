@@ -228,7 +228,8 @@
     display: flex; flex-direction: column; align-items: center; gap: 2px; }
   .punch-btn.out { background: #fff; color: var(--brand); }
   .punch-btn span { font-size: 18px; font-weight: 700; }
-  .punch-btn b { font-size: 30px; font-variant-numeric: tabular-nums; }
+  .punch-btn b { font-size: 30px; font-variant-numeric: tabular-nums; white-space: nowrap; }
+  a.btn { text-decoration: none; display: inline-flex; align-items: center; }
   .punch-btn small { opacity: .8; }
   .punch-btn:disabled { opacity: .45; cursor: not-allowed; }
   .row-status { margin-top: 14px; }
@@ -283,10 +284,28 @@
   .day-items { display: grid; gap: 6px; font-size: 14px; }
   .pw-remind { background: var(--accent-soft); border-radius: 10px; padding: 10px 14px; margin-bottom: 14px; display: flex; gap: 12px; align-items: center; flex-wrap: wrap; font-size: 14px; }
 
+  /* QR 打卡站與掃碼打卡 */
+  .kiosk-wrap { max-width: 640px; margin: 24px auto; text-align: center; background: #fff; border: 1px solid var(--line); border-radius: 20px; padding: 28px 24px; }
+  .kiosk-wrap h1 { margin: 0 0 6px; font-size: 26px; color: var(--brand); }
+  .kiosk-qr { width: min(420px, 80vw); aspect-ratio: 1; margin: 18px auto 12px; display: grid; place-items: center; background: #fff; }
+  .kiosk-qr svg { width: 100%; height: 100%; display: block; }
+  .kiosk-qr .kiosk-err { color: #a2392a; font-size: 16px; padding: 0 20px; line-height: 1.6; }
+  .kiosk-bar { height: 6px; background: var(--brand-soft); border-radius: 3px; overflow: hidden; width: min(420px, 80vw); margin: 0 auto 14px; }
+  .kiosk-bar i { display: block; height: 100%; width: 100%; background: var(--accent); }
+  .qr-wrap { max-width: 560px; margin: 16px auto; }
+  .qr-count { font-size: 14px; color: var(--muted, #6b7a7a); margin: 6px 0 14px; }
+  .qr-done { text-align: center; padding: 26px 10px; }
+  .qr-done b { display: block; font-size: 30px; color: var(--brand); margin: 6px 0; }
+  .remember { display: flex; gap: 8px; align-items: flex-start; font-size: 14px; margin: 4px 0 12px; }
+  .remember input { margin-top: 3px; }
+  .remember small { display: block; color: var(--muted, #6b7a7a); }
+
   @media (max-width: 820px) {
     .day-row { grid-template-columns: 1fr; }
     .two-col { grid-template-columns: 1fr; }
     .clock { font-size: 40px; }
+    .punch-btn { padding: 14px 8px; }
+    .punch-btn b { font-size: 24px; }
     .login-wrap { grid-template-columns: 1fr; }
     .login-form { order: -1; }
     .login-hero, .login-form { padding: 28px 24px; }
@@ -350,6 +369,14 @@ function store(key, val) {
   } catch (e) { return null; }
 }
 
+// 記住登入的憑證放在這台裝置（localStorage），關掉瀏覽器也還在
+function keep(key, val) {
+  try {
+    if (val === undefined) return localStorage.getItem(key);
+    if (val === null) localStorage.removeItem(key); else localStorage.setItem(key, val);
+  } catch (e) { return null; }
+}
+
 let toastTimer;
 function toast(msg) {
   const t = $('#toast');
@@ -358,7 +385,7 @@ function toast(msg) {
 }
 
 /* ===== 與後端溝通 ===== */
-async function api(action, data = {}) {
+async function api(action, data = {}, retried) {
   const body = Object.assign({ action, token: state.token }, data);
   let res;
   if (DEMO) {
@@ -373,7 +400,11 @@ async function api(action, data = {}) {
     res = await r.json();
   }
   if (!res.ok) {
-    if (res.error === 'SESSION_EXPIRED') { logoutLocal('登入已逾時，請重新登入'); throw new Error('登入已逾時'); }
+    if (res.error === 'SESSION_EXPIRED') {
+      // 有記住登入：自動換一張新的登入憑證後重試一次
+      if (!retried && keep('remember') && await resumeLogin()) return api(action, data, true);
+      logoutLocal('登入已逾時，請重新登入'); throw new Error('登入已逾時');
+    }
     if (res.error === 'MUST_CHANGE_PASSWORD') { showChangePassword(true); throw new Error('請先修改預設密碼'); }
     throw new Error(res.error || '發生錯誤');
   }
@@ -442,9 +473,12 @@ function renderLogin(msg) {
       </section>
       <form class="login-form" id="loginForm" autocomplete="on">
         <h2>登入</h2>
+        ${qrPending() ? '<div class="ipbar ok">已掃描打卡 QR Code，登入後就可以簽到或簽退。</div>' : ''}
         <p class="sub">帳號由管理者建立，第一次登入需要修改密碼。</p>
         <div class="field"><label for="acc">帳號</label><input class="input" id="acc" autocomplete="username" required></div>
         <div class="field"><label for="pw">密碼</label><input class="input" id="pw" type="password" autocomplete="current-password" required></div>
+        <label class="remember"><input type="checkbox" id="remember" ${qrPending() ? 'checked' : ''}>
+          <span>記住登入 7 天<small>自己的手機或電腦才勾選，公用電腦請不要勾選</small></span></label>
         <div class="err" id="loginErr">${esc(msg || '')}</div>
         <button class="btn" type="submit" id="loginBtn">登入</button>
         ${demoHint}
@@ -454,11 +488,12 @@ function renderLogin(msg) {
     e.preventDefault();
     const btn = $('#loginBtn'); btn.disabled = true; btn.textContent = '登入中…';
     try {
-      const res = await api('login', { account: $('#acc').value.trim(), password: $('#pw').value });
+      const res = await api('login', { account: $('#acc').value.trim(), password: $('#pw').value, remember: $('#remember').checked });
       state.token = res.token; state.user = res.user;
       store('token', res.token);
+      keep('remember', res.remember || null);
       if (res.user.forceChange) { showChangePassword(true); return; }
-      loadPortal();
+      afterLogin();
     } catch (err) {
       $('#loginErr').textContent = err.message;
       btn.disabled = false; btn.textContent = '登入';
@@ -552,10 +587,11 @@ function showChangePassword(forced) {
     if (n1.length < 8) { $('#pwErr').textContent = '新密碼至少需要 8 個字元'; return; }
     if (n1 !== n2) { $('#pwErr').textContent = '兩次輸入的新密碼不一樣'; return; }
     try {
-      await api('changePassword', { oldPassword: $('#pwOld').value, newPassword: n1 });
-      state.user.mustChange = false;
+      const res = await api('changePassword', { oldPassword: $('#pwOld').value, newPassword: n1, remember: !!keep('remember') });
+      if (res.remember) keep('remember', res.remember);
+      state.user.mustChange = false; state.user.forceChange = false;
       closeModal(); toast('密碼已更新');
-      if (forced) loadPortal();
+      if (forced) afterLogin();
     } catch (err) { $('#pwErr').textContent = err.message; }
   };
 }
@@ -567,7 +603,7 @@ async function logout() {
 }
 function logoutLocal(msg) {
   state.token = null; state.user = null; state.admin = null;
-  store('token', null);
+  store('token', null); keep('remember', null);
   closeModal(); $('#idleWarn').classList.add('hidden');
   renderLogin(msg);
 }
@@ -577,7 +613,7 @@ let lastActive = Date.now();
 ['click', 'keydown', 'mousemove', 'scroll', 'touchstart'].forEach((ev) =>
   window.addEventListener(ev, () => { lastActive = Date.now(); if (!$('#idleWarn').classList.contains('hidden')) $('#idleWarn').classList.add('hidden'); }, { passive: true }));
 setInterval(() => {
-  if (!state.user) return;
+  if (!state.user || keep('remember')) return; // 勾了記住登入的個人裝置不做閒置登出
   const idle = (Date.now() - lastActive) / 1000;
   const limit = CONFIG.IDLE_MINUTES * 60;
   if (idle >= limit) { logout().then(() => $('#loginErr') && ($('#loginErr').textContent = '閒置過久，已自動登出')); return; }
@@ -1472,7 +1508,15 @@ async function attSettings(prefetched) {
         </div>
       </section>
       <section>
-        <h3 class="sub-h" style="margin-top:0">每日出勤日報</h3>
+        <h3 class="sub-h" style="margin-top:0">QR 打卡站</h3>
+        <p class="note">在打卡名單內的電腦打開這個網址，畫面會顯示每 30 秒更換的 QR Code，學生用手機掃描並登入後，選擇簽到或簽退。打卡站不用登入，請只在打卡電腦上使用，不要公開分享。</p>
+        <div class="field-row">
+          <div class="field"><input class="input" id="kUrl" readonly value="${esc(kioskUrl(r.kioskKey))}"></div>
+          <div class="field" style="flex:none"><button class="btn btn-line" id="kCopy">複製</button></div>
+          <div class="field" style="flex:none"><a class="btn" href="${esc(kioskUrl(r.kioskKey))}" target="_blank" rel="noopener">開啟打卡站</a></div>
+        </div>
+        <div class="toolbar"><button class="btn btn-danger btn-sm" id="kRegen">重新產生網址</button><span class="muted" style="font-size:13px">網址外流時使用，舊網址會立即失效</span></div>
+        <h3 class="sub-h">每日出勤日報</h3>
         <div class="field"><label>通知信箱（每天 9:15 左右寄出，多個信箱用逗號分隔）</label><input class="input" id="stEmails" value="${esc(r.settings.notifyEmails)}"></div>
         <div class="field-row">
           <div class="field"><label>上午半天結束時間</label><input class="input" type="time" id="stMorning" value="${esc(r.settings.morningEnd)}"></div>
@@ -1495,6 +1539,14 @@ async function attSettings(prefetched) {
     saveIps(r.ips.concat([{ ip: v, label: $('#ipManualLabel').value.trim() || '未命名' }]));
   };
   document.querySelectorAll('[data-ipdel]').forEach((b) => b.onclick = () => saveIps(r.ips.filter((_, i) => i !== Number(b.dataset.ipdel))));
+  $('#kCopy').onclick = async () => {
+    try { await navigator.clipboard.writeText($('#kUrl').value); toast('已複製打卡站網址'); }
+    catch (e) { $('#kUrl').select(); toast('請按 Ctrl+C 複製'); }
+  };
+  $('#kRegen').onclick = async () => {
+    if (!confirmInline('kRegen', '再按一次確認重新產生')) return;
+    try { attSettings(await api('att.kioskRegen', { ip })); toast('已重新產生，打卡電腦請改用新網址'); } catch (err) { toast(err.message); }
+  };
   $('#stSave').onclick = async () => {
     try {
       attSettings(await api('att.saveSettings', { ip, settings: { notifyEmails: $('#stEmails').value, morningEnd: $('#stMorning').value, afternoonStart: $('#stAfternoon').value } }));
@@ -1910,6 +1962,151 @@ function editCourse(id, date) {
   };
 }
 
+/* =========================================================
+ * QR 打卡（打卡站畫面、學生掃碼後的簽到簽退）
+ * ========================================================= */
+const QR_LIB = 'https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.js';
+const pageBase = () => location.href.split('#')[0].split('?')[0];
+const kioskUrl = (key) => pageBase() + '?kiosk=' + encodeURIComponent(key || '');
+
+function qrPending() {
+  try {
+    const q = JSON.parse(sessionStorage.getItem('qrTicket') || 'null');
+    if (q && q.expires > Date.now()) return q;
+    sessionStorage.removeItem('qrTicket');
+  } catch (e) { /* 忽略 */ }
+  return null;
+}
+function qrClear() { try { sessionStorage.removeItem('qrTicket'); sessionStorage.removeItem('qrError'); } catch (e) { /* 忽略 */ } }
+function qrError() { try { return sessionStorage.getItem('qrError'); } catch (e) { return null; } }
+
+async function resumeLogin() {
+  const t = keep('remember');
+  if (!t) return false;
+  try {
+    const res = await api('resume', { remember: t }, true);
+    state.token = res.token; state.user = res.user; store('token', res.token);
+    return true;
+  } catch (e) { keep('remember', null); return false; }
+}
+
+function afterLogin() {
+  if (qrPending() || qrError()) renderQrPunch();
+  else loadPortal();
+}
+
+async function renderQrPunch(done) {
+  renderTop();
+  const back = '<button class="btn btn-line" id="qrHome">回入口首頁</button>';
+  const wire = () => { if ($('#qrHome')) $('#qrHome').onclick = () => { qrClear(); loadPortal(); }; };
+  const err = qrError();
+  if (err && !qrPending()) {
+    $('#app').innerHTML = `<div class="panel qr-wrap"><h2>無法完成掃碼打卡</h2><div class="ipbar bad">${esc(err)}</div><div class="toolbar">${back}</div></div>`;
+    wire(); return;
+  }
+  if (done) {
+    $('#app').innerHTML = `<div class="panel qr-wrap"><div class="qr-done"><span class="muted">${esc(state.user.name)}</span>
+      <b>${done.kind === 'in' ? '簽到' : '簽退'}成功 ${esc(hm(done.time))}</b><span class="muted">${esc(done.date)}</span></div>
+      <div class="toolbar" style="justify-content:center">${back}<button class="btn" id="qrRec">查看出勤紀錄</button></div></div>`;
+    wire(); $('#qrRec').onclick = () => { qrClear(); openAttendance('records'); }; return;
+  }
+  if (!hasRole('實習生')) {
+    $('#app').innerHTML = `<div class="panel qr-wrap"><h2>掃碼打卡</h2><div class="ipbar bad">只有實習生帳號可以打卡。</div><div class="toolbar">${back}</div></div>`;
+    wire(); return;
+  }
+  $('#app').innerHTML = '<div class="loading">載入中…</div>';
+  let h;
+  try { h = await api('att.home', { ip: await getIp(true) }); }
+  catch (e) { $('#app').innerHTML = `<div class="panel qr-wrap"><div class="ipbar bad">${esc(e.message)}</div><div class="toolbar">${back}</div></div>`; wire(); return; }
+  const d = h.day;
+  $('#app').innerHTML = `
+    <div class="panel qr-wrap">
+      <h2 style="margin-top:0">掃碼打卡</h2>
+      <div class="punch-top">
+        <div><div class="clock" id="attClock"></div><div class="muted" id="attDate"></div></div>
+        <div class="today-sched">
+          ${d.start ? `<span class="muted">今日班表</span><b>${esc(d.station || '未填站別')}</b><span>${esc(d.expStart)}～${esc(d.expEnd)}</span>`
+            : '<span class="muted">今日班表</span><b>今天沒有排班</b>'}
+        </div>
+      </div>
+      <div class="qr-count" id="qrCount"></div>
+      <div class="punch-btns">
+        <button class="punch-btn" id="qIn" ${d.inTime ? 'disabled' : ''}><span>簽到</span><b>${d.inTime ? hm(d.inTime) : '－－:－－'}</b><small>${d.inTime ? '已簽到' : '上班'}</small></button>
+        <button class="punch-btn out" id="qOut" ${d.inTime ? '' : 'disabled'}><span>${d.outTime ? '更新簽退' : '簽退'}</span><b>${d.outTime ? hm(d.outTime) : '－－:－－'}</b><small>${d.outTime ? '以最後一次為準' : d.inTime ? '下班' : '請先簽到'}</small></button>
+      </div>
+      <div class="toolbar" style="margin-top:16px">${back}</div>
+    </div>`;
+  wire(); tickClock();
+  const count = () => {
+    const el = $('#qrCount'); if (!el) return;
+    const q = qrPending();
+    if (!q) { el.innerHTML = '<span style="color:#a2392a">已超過 5 分鐘，請重新掃描打卡站的 QR Code。</span>'; ['#qIn', '#qOut'].forEach((x) => $(x) && ($(x).disabled = true)); return; }
+    const left = Math.max(0, Math.round((q.expires - Date.now()) / 1000));
+    el.textContent = `請在 ${Math.floor(left / 60)}:${String(left % 60).padStart(2, '0')} 內完成簽到或簽退`;
+    setTimeout(count, 1000);
+  };
+  count();
+  const go = async (kind) => {
+    const q = qrPending(); if (!q) { count(); return; }
+    const b = $(kind === 'in' ? '#qIn' : '#qOut'); b.disabled = true;
+    try {
+      const res = await api('att.punch', { kind, ip: await getIp(true), ticket: q.ticket });
+      qrClear();
+      renderQrPunch({ kind, time: kind === 'in' ? res.day.inTime : res.day.outTime, date: res.today });
+    } catch (e) { toast(e.message); b.disabled = false; }
+  };
+  $('#qIn').onclick = () => go('in');
+  $('#qOut').onclick = () => go('out');
+}
+
+function loadScriptOnce(src) {
+  return new Promise((ok, fail) => {
+    if (document.querySelector(`script[src="${src}"]`)) return ok();
+    const sc = document.createElement('script'); sc.src = src; sc.onload = ok; sc.onerror = fail; document.head.appendChild(sc);
+  });
+}
+
+async function renderKiosk(key) {
+  $('#topActions').innerHTML = '';
+  $('#app').innerHTML = `
+    <div class="kiosk-wrap">
+      <h1>實習生掃碼打卡</h1>
+      <div class="clock" id="attClock"></div><div class="muted" id="attDate"></div>
+      <div class="kiosk-qr" id="kQr"><div class="loading">載入中…</div></div>
+      <div class="kiosk-bar"><i id="kBar"></i></div>
+      <p>用手機相機掃描 QR Code，登入後選擇「簽到」或「簽退」。</p>
+      <p class="muted" style="font-size:13px" id="kInfo">QR Code 每 30 秒自動更新，截圖傳給別人也很快就會失效。</p>
+    </div>`;
+  tickClock();
+  try { await loadScriptOnce(QR_LIB); }
+  catch (e) { $('#kQr').innerHTML = '<div class="kiosk-err">QR Code 元件載入失敗，請確認這台電腦可以連上網路後重新整理。</div>'; return; }
+  const bar = (sec) => {
+    const b = $('#kBar'); if (!b) return;
+    b.style.transition = 'none'; b.style.width = '100%';
+    requestAnimationFrame(() => requestAnimationFrame(() => { b.style.transition = `width ${sec}s linear`; b.style.width = '0%'; }));
+  };
+  const refresh = async () => {
+    if (!$('#kQr')) return;
+    let next = 30;
+    try {
+      const r = await api('kiosk.qr', { key, ip: await getIp(false) });
+      const qr = qrcode(0, 'M');
+      qr.addData(pageBase() + '?qr=' + encodeURIComponent(r.code));
+      qr.make();
+      $('#kQr').innerHTML = qr.createSvgTag({ cellSize: 8, margin: 2, scalable: true });
+      $('#kQr').dataset.code = r.code;
+      if (r.label) $('#kInfo').textContent = `打卡位置：${r.label}。QR Code 每 ${r.refresh} 秒自動更新，截圖傳給別人也很快就會失效。`;
+      next = r.refresh || 30;
+    } catch (e) {
+      $('#kQr').innerHTML = `<div class="kiosk-err">${esc(e.message)}</div>`;
+      att.ip = null; next = 60; // 下次重新查 IP
+    }
+    bar(next);
+    setTimeout(refresh, next * 1000);
+  };
+  refresh();
+}
+
 /* ===== 啟動 ===== */
 (async function start() {
   if (DEMO) {
@@ -1923,7 +2120,19 @@ function editCourse(id, date) {
       return;
     }
   }
-  $('#brandHome').onclick = () => { if (state.user) loadPortal(); };
+  $('#brandHome').onclick = () => { if (state.user && !new URLSearchParams(location.search).get('kiosk')) loadPortal(); };
+  const params = new URLSearchParams(location.search);
+  // 打卡站畫面：不用登入
+  if (params.get('kiosk')) { renderKiosk(params.get('kiosk')); return; }
+  // 學生掃了打卡 QR Code：先在 60 秒內向後台換成 5 分鐘的打卡憑證，再請學生登入
+  if (params.get('qr')) {
+    history.replaceState(null, '', pageBase());
+    qrClear();
+    try {
+      const c = await api('kiosk.check', { code: params.get('qr') });
+      sessionStorage.setItem('qrTicket', JSON.stringify({ ticket: c.ticket, expires: c.expires }));
+    } catch (e) { try { sessionStorage.setItem('qrError', e.message); } catch (x) { /* 忽略 */ } }
+  }
   const saved = store('token');
   if (saved && !DEMO) {
     state.token = saved;
@@ -1931,8 +2140,12 @@ function editCourse(id, date) {
       const res = await api('me');
       state.user = res.user;
       if (res.user.forceChange) { renderLogin(); showChangePassword(true); return; }
-      loadPortal(); return;
+      afterLogin(); return;
     } catch (e) { state.token = null; store('token', null); }
+  }
+  if (await resumeLogin()) {
+    if (state.user.forceChange) { renderLogin(); showChangePassword(true); return; }
+    afterLogin(); return;
   }
   renderLogin();
 })();
