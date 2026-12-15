@@ -297,7 +297,21 @@
   .punch-area.makeup .punch-btn.out { background: #fff; color: #95531b; }
   .mk-banner { background: var(--accent); color: #fff; border-radius: 12px; padding: 10px 14px; margin: 0 0 14px; font-weight: 700; font-size: 17px; }
   .mk-banner small { display: block; font-weight: 400; font-size: 13px; opacity: .95; }
-  .mk-list { margin-top: 12px; font-size: 14px; color: #95531b; }
+  .mk-list { margin-top: 14px; font-size: 14px; color: #95531b; background: #fff; border: 1px solid #f0c9a3; border-radius: 12px; padding: 10px 14px; }
+  .mk-list-h { display: flex; justify-content: space-between; font-weight: 700; margin-bottom: 4px; }
+  .mk-list-row { display: flex; gap: 12px; padding: 4px 0; border-top: 1px dashed #f0c9a3; font-variant-numeric: tabular-nums; }
+  .mk-list-row span { color: var(--muted); flex: none; }
+  .mk-list-row b { font-weight: 600; }
+  .rec-cards { display: none; }
+  .rec-card { background: var(--paper); border: 1px solid var(--line); border-radius: 12px; padding: 10px 14px; margin-bottom: 10px; }
+  .rec-card-h { display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-wrap: wrap; font-weight: 700; }
+  .rec-card-h .muted { font-weight: 400; font-size: 13px; }
+  .rec-card dl { display: grid; grid-template-columns: 64px 1fr; gap: 4px 10px; margin: 8px 0 0; font-size: 14px; }
+  .rec-card dt { color: var(--muted); }
+  .rec-card dd { margin: 0; font-variant-numeric: tabular-nums; }
+  .rec-card dd .mk-seg { display: block; }
+  .rec-card .rec-act { margin-top: 8px; display: flex; gap: 6px; }
+  @media (max-width: 640px) { .rec-table { display: none; } .rec-cards { display: block; } }
   .f-mk { background: #fbe3cc; color: #95531b; }
   .mk-seg { display: block; white-space: nowrap; }
   .two-col { display: grid; grid-template-columns: 1fr 1fr; gap: 28px; }
@@ -412,7 +426,7 @@
 
 <footer class="site-footer"><div class="inner">
   <p>藥劑部教學入口網站｜中國醫藥大學附設醫院藥劑部</p>
-  <p>編製：賴苓芠、黃美珠｜v1.8｜<time datetime="2026-12">2026.12</time> 更新</p>
+  <p>編製：賴苓芠、黃美珠｜v1.9｜<time datetime="2026-12">2026.12</time> 更新</p>
 </div></footer>
 
 <div id="modalRoot"></div>
@@ -1209,11 +1223,11 @@ function punchButtons(d, can, mode, pre, words) {
   return `<div class="mk-banner">補班打卡中<small>這裡打的卡只記補班時數，不算一般上下班。打錯了請聯絡管理者修改。</small></div>
     <div class="punch-btns">
       <button class="punch-btn" id="${pre}In" ${can && !open ? '' : 'disabled'}>
-        <span>補班開始</span><b>${open ? hm(open.inTime) : '－－:－－'}</b><small>${open ? '補班進行中' : ms.length ? '可以再開始一段' : '尚未開始'}</small></button>
+        <span>${open || !last ? '補班開始' : '開始新的一段'}</span><b>${last ? hm(last.inTime) : '－－:－－'}</b><small>${open ? '補班進行中' : last ? '上一段已結束，可再開始' : '尚未開始'}</small></button>
       <button class="punch-btn out" id="${pre}Out" ${can && last ? '' : 'disabled'}>
         <span>${last && last.outTime && !open ? '更新補班結束' : '補班結束'}</span><b>${last && last.outTime ? hm(last.outTime) : '－－:－－'}</b><small>${open ? '結束時按這裡' : last ? '以最後一次為準' : '請先按補班開始'}</small></button>
     </div>
-    ${ms.length ? `<div class="mk-list">今天的補班：${ms.map(mkSegText).join('、')}　合計 ${mkHours(d.makeupHours)}</div>` : ''}`;
+    ${ms.length ? `<div class="mk-list"><div class="mk-list-h">今天的補班<span>合計 ${mkHours(d.makeupHours)}</span></div>${ms.map((m, i) => `<div class="mk-list-row"><span>第 ${i + 1} 段</span><b>${esc(mkSegText(m))}</b></div>`).join('')}</div>` : ''}`;
 }
 function punchToast(kind, mode, res) {
   if (mode === MK) {
@@ -1343,7 +1357,20 @@ function leaveBadge(s) {
 /* ----- 出勤紀錄表（實習生與管理者共用）----- */
 function recordsTable(days, withFix) {
   if (!days.length) return '<p class="muted">這個月沒有排班或打卡紀錄。</p>';
-  return `<div class="table-wrap"><table>
+  const dash = '<span class="muted">－</span>';
+  const segs = (d) => (d.makeups || []).length ? d.makeups.map((m) => withFix ? `<button class="link-btn mk-seg" data-mkedit="${esc(m.id)}" data-date="${esc(d.date)}">${esc(mkSegText(m))}</button>` : `<span class="mk-seg">${esc(mkSegText(m))}</span>`).join('') : dash;
+  const acts = (d) => d.flags.includes('已排班') ? '' : (d.punchId
+    ? `<button class="btn btn-line btn-sm" data-pedit="${esc(d.punchId)}" data-date="${esc(d.date)}">修改</button>`
+    : `<button class="btn btn-line btn-sm" data-fix="${esc(d.date)}">補登</button>`) + ` <button class="btn btn-line btn-sm" data-mkadd="${esc(d.date)}">＋補班</button>`;
+  // 手機畫面表格放不下，改成一天一張卡片
+  const cards = `<div class="rec-cards">${days.map((d) => `<div class="rec-card">
+      <div class="rec-card-h"><span>${dayLabel(d.date)} <span class="muted">${esc(d.station)}${d.expStart ? '・' + esc(d.expStart) + '～' + esc(d.expEnd) : ''}</span></span><span>${flagsHtml(d.flags)}</span></div>
+      <dl><dt>上班</dt><dd>${esc(hm(d.inTime)) || dash}</dd><dt>下班</dt><dd>${esc(hm(d.outTime)) || dash}</dd>
+      ${(d.makeups || []).length ? `<dt>補班</dt><dd>${segs(d)}</dd>` : ''}
+      ${d.leave || d.note ? `<dt>備註</dt><dd class="muted">${esc(d.leave)}${d.leave && d.note ? '・' : ''}${esc(d.note)}</dd>` : ''}</dl>
+      ${withFix && acts(d) ? `<div class="rec-act">${acts(d)}</div>` : ''}
+    </div>`).join('')}</div>`;
+  return cards + `<div class="table-wrap rec-table"><table>
     <thead><tr><th>日期</th><th>站別</th><th>應到～應退</th><th>上班</th><th>下班</th><th>補班</th><th>狀態</th><th>備註</th>${withFix ? '<th></th>' : ''}</tr></thead>
     <tbody>${days.map((d) => `<tr>
       <td>${dayLabel(d.date)}</td><td>${esc(d.station)}</td>
