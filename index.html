@@ -296,9 +296,8 @@
   .qr-count { font-size: 14px; color: var(--muted, #6b7a7a); margin: 6px 0 14px; }
   .qr-done { text-align: center; padding: 26px 10px; }
   .qr-done b { display: block; font-size: 30px; color: var(--brand); margin: 6px 0; }
-  .remember { display: flex; gap: 8px; align-items: flex-start; font-size: 14px; margin: 4px 0 12px; }
-  .remember input { margin-top: 3px; }
-  .remember small { display: block; color: var(--muted, #6b7a7a); }
+  .forgot { text-align: right; margin: -4px 0 10px; font-size: 14px; }
+  .ok-msg { color: var(--brand); font-size: 14px; min-height: 22px; }
 
   @media (max-width: 820px) {
     .day-row { grid-template-columns: 1fr; }
@@ -369,14 +368,6 @@ function store(key, val) {
   } catch (e) { return null; }
 }
 
-// 記住登入的憑證放在這台裝置（localStorage），關掉瀏覽器也還在
-function keep(key, val) {
-  try {
-    if (val === undefined) return localStorage.getItem(key);
-    if (val === null) localStorage.removeItem(key); else localStorage.setItem(key, val);
-  } catch (e) { return null; }
-}
-
 let toastTimer;
 function toast(msg) {
   const t = $('#toast');
@@ -385,7 +376,7 @@ function toast(msg) {
 }
 
 /* ===== 與後端溝通 ===== */
-async function api(action, data = {}, retried) {
+async function api(action, data = {}) {
   const body = Object.assign({ action, token: state.token }, data);
   let res;
   if (DEMO) {
@@ -400,11 +391,7 @@ async function api(action, data = {}, retried) {
     res = await r.json();
   }
   if (!res.ok) {
-    if (res.error === 'SESSION_EXPIRED') {
-      // 有記住登入：自動換一張新的登入憑證後重試一次
-      if (!retried && keep('remember') && await resumeLogin()) return api(action, data, true);
-      logoutLocal('登入已逾時，請重新登入'); throw new Error('登入已逾時');
-    }
+    if (res.error === 'SESSION_EXPIRED') { logoutLocal('登入已逾時，請重新登入'); throw new Error('登入已逾時'); }
     if (res.error === 'MUST_CHANGE_PASSWORD') { showChangePassword(true); throw new Error('請先修改預設密碼'); }
     throw new Error(res.error || '發生錯誤');
   }
@@ -449,7 +436,7 @@ function renderTop(mode) {
 }
 
 /* ===== 登入頁 ===== */
-function renderLogin(msg) {
+function renderLogin(msg, okMsg) {
   renderTop();
   const demoHint = DEMO ? `
     <div class="demo-hint">展示帳號（密碼都是 demo1234），點一下自動填入：<br>
@@ -477,21 +464,21 @@ function renderLogin(msg) {
         <p class="sub">帳號由管理者建立，第一次登入需要修改密碼。</p>
         <div class="field"><label for="acc">帳號</label><input class="input" id="acc" autocomplete="username" required></div>
         <div class="field"><label for="pw">密碼</label><input class="input" id="pw" type="password" autocomplete="current-password" required></div>
-        <label class="remember"><input type="checkbox" id="remember" ${qrPending() ? 'checked' : ''}>
-          <span>記住登入 7 天<small>自己的手機或電腦才勾選，公用電腦請不要勾選</small></span></label>
+        <div class="forgot"><button type="button" class="link-btn" id="forgotBtn">忘記密碼？</button></div>
+        ${okMsg ? `<div class="ok-msg">${esc(okMsg)}</div>` : ''}
         <div class="err" id="loginErr">${esc(msg || '')}</div>
         <button class="btn" type="submit" id="loginBtn">登入</button>
         ${demoHint}
       </form>
     </div>`;
+  $('#forgotBtn').onclick = () => showForgot($('#acc').value.trim());
   $('#loginForm').onsubmit = async (e) => {
     e.preventDefault();
     const btn = $('#loginBtn'); btn.disabled = true; btn.textContent = '登入中…';
     try {
-      const res = await api('login', { account: $('#acc').value.trim(), password: $('#pw').value, remember: $('#remember').checked });
+      const res = await api('login', { account: $('#acc').value.trim(), password: $('#pw').value });
       state.token = res.token; state.user = res.user;
       store('token', res.token);
-      keep('remember', res.remember || null);
       if (res.user.forceChange) { showChangePassword(true); return; }
       afterLogin();
     } catch (err) {
@@ -587,12 +574,63 @@ function showChangePassword(forced) {
     if (n1.length < 8) { $('#pwErr').textContent = '新密碼至少需要 8 個字元'; return; }
     if (n1 !== n2) { $('#pwErr').textContent = '兩次輸入的新密碼不一樣'; return; }
     try {
-      const res = await api('changePassword', { oldPassword: $('#pwOld').value, newPassword: n1, remember: !!keep('remember') });
-      if (res.remember) keep('remember', res.remember);
+      await api('changePassword', { oldPassword: $('#pwOld').value, newPassword: n1 });
       state.user.mustChange = false; state.user.forceChange = false;
       closeModal(); toast('密碼已更新');
       if (forced) afterLogin();
     } catch (err) { $('#pwErr').textContent = err.message; }
+  };
+}
+
+/* ===== 忘記密碼（寄重設連結到本人信箱）===== */
+function showForgot(acc) {
+  openModal(`
+    <h2>忘記密碼</h2>
+    <p class="note">輸入你的帳號，系統會寄一封重設密碼的信到你登記的信箱，連結 30 分鐘內有效。</p>
+    <div class="field"><label>帳號</label><input class="input" id="fpAcc" value="${esc(acc || '')}" autocomplete="username"></div>
+    <div class="ok-msg" id="fpOk"></div>
+    <div class="err" id="fpErr"></div>
+    <div class="modal-actions"><button class="btn btn-line" id="fpCancel">關閉</button><button class="btn" id="fpSend">寄出重設信</button></div>`);
+  $('#fpCancel').onclick = closeModal;
+  $('#fpSend').onclick = async () => {
+    const a = $('#fpAcc').value.trim();
+    $('#fpErr').textContent = ''; $('#fpOk').textContent = '';
+    if (!a) { $('#fpErr').textContent = '請輸入帳號'; return; }
+    $('#fpSend').disabled = true; $('#fpSend').textContent = '寄送中…';
+    try {
+      const res = await api('forgotPassword', { account: a });
+      $(res.noEmail ? '#fpErr' : '#fpOk').textContent = res.message;
+      $('#fpSend').textContent = '已送出';
+    } catch (err) { $('#fpErr').textContent = err.message; $('#fpSend').disabled = false; $('#fpSend').textContent = '寄出重設信'; }
+  };
+}
+
+function renderReset(token) {
+  renderTop();
+  $('#app').innerHTML = `
+    <div class="login-wrap" style="grid-template-columns:1fr;max-width:520px;margin-left:auto;margin-right:auto">
+      <form class="login-form" id="rsForm">
+        <h2>設定新密碼</h2>
+        <p class="sub">請設定新密碼，至少 8 個字元，不能和帳號相同。這個連結只能使用一次。</p>
+        <div class="field"><label for="rs1">新密碼</label><input class="input" id="rs1" type="password" autocomplete="new-password" required></div>
+        <div class="field"><label for="rs2">再輸入一次新密碼</label><input class="input" id="rs2" type="password" autocomplete="new-password" required></div>
+        <div class="err" id="rsErr"></div>
+        <button class="btn" type="submit" id="rsBtn">儲存新密碼</button>
+        <div class="forgot" style="margin-top:12px;text-align:center"><button type="button" class="link-btn" id="rsBack">回登入頁</button></div>
+      </form>
+    </div>`;
+  $('#rsBack').onclick = () => renderLogin();
+  $('#rsForm').onsubmit = async (e) => {
+    e.preventDefault();
+    const n1 = $('#rs1').value, n2 = $('#rs2').value;
+    if (n1.length < 8) { $('#rsErr').textContent = '新密碼至少需要 8 個字元'; return; }
+    if (n1 !== n2) { $('#rsErr').textContent = '兩次輸入的新密碼不一樣'; return; }
+    $('#rsBtn').disabled = true;
+    try {
+      const res = await api('resetWithToken', { token, newPassword: n1 });
+      renderLogin('', res.message);
+      if ($('#acc')) $('#acc').value = res.account || '';
+    } catch (err) { $('#rsErr').textContent = err.message; $('#rsBtn').disabled = false; }
   };
 }
 
@@ -603,7 +641,7 @@ async function logout() {
 }
 function logoutLocal(msg) {
   state.token = null; state.user = null; state.admin = null;
-  store('token', null); keep('remember', null);
+  store('token', null);
   closeModal(); $('#idleWarn').classList.add('hidden');
   renderLogin(msg);
 }
@@ -613,7 +651,7 @@ let lastActive = Date.now();
 ['click', 'keydown', 'mousemove', 'scroll', 'touchstart'].forEach((ev) =>
   window.addEventListener(ev, () => { lastActive = Date.now(); if (!$('#idleWarn').classList.contains('hidden')) $('#idleWarn').classList.add('hidden'); }, { passive: true }));
 setInterval(() => {
-  if (!state.user || keep('remember')) return; // 勾了記住登入的個人裝置不做閒置登出
+  if (!state.user) return;
   const idle = (Date.now() - lastActive) / 1000;
   const limit = CONFIG.IDLE_MINUTES * 60;
   if (idle >= limit) { logout().then(() => $('#loginErr') && ($('#loginErr').textContent = '閒置過久，已自動登出')); return; }
@@ -780,7 +818,7 @@ function renderUsersAdmin() {
   const shown = A.users.filter((u) => !f || (f === '__staff' ? !u.className : u.className === f));
   const rows = shown.map((u) => `
     <tr class="${u.status === '啟用' ? '' : 'off'}">
-      <td>${esc(u.account)}</td><td>${esc(u.name)}</td>
+      <td>${esc(u.account)}</td><td>${esc(u.name)}${u.email ? `<br><span class="muted" style="font-size:12px">${esc(u.email)}</span>` : '<br><span class="muted" style="font-size:12px">未登記信箱</span>'}</td>
       <td>${u.roles.map((r) => `<span class="chip">${esc(r)}</span>`).join(' ')}</td>
       <td>${esc(u.className) || '<span class="muted">無</span>'}</td>
       <td>${esc(u.status)}${u.mustChange ? ' <span class="muted">（預設密碼）</span>' : ''}${(u.editClasses || []).length ? `<br><span class="muted">可排班：${u.editClasses.map(esc).join('、')}</span>` : ''}${(u.viewClasses || []).length ? `<br><span class="muted">可查看出勤：${u.viewClasses.map(esc).join('、')}</span>` : ''}</td>
@@ -804,7 +842,7 @@ function renderUsersAdmin() {
   $('#userFilter').onchange = (e) => { state.userFilter = e.target.value; renderUsersAdmin(); };
   $('#userTpl').onclick = () => {
     const k = A.classes[A.classes.length - 1];
-    const csv = '\ufeff帳號,姓名,角色,班級\n' + `S1150001,王小明,實習生,${k ? k.name : '進階實習 115-1'}\nS1150002,李小華,實習生,${k ? k.name : '進階實習 115-1'}\nP12345,陳藥師,藥師,\nT23456,林老師,藥師、老師,\n`;
+    const csv = '\ufeff帳號,姓名,角色,班級,信箱\n' + `S1150001,王小明,實習生,${k ? k.name : '進階實習 115-1'},s1150001@example.com\nS1150002,李小華,實習生,${k ? k.name : '進階實習 115-1'},s1150002@example.com\nP12345,陳藥師,藥師,,p12345@example.com\nT23456,林老師,藥師、老師,,t23456@example.com\n`;
     const a = document.createElement('a');
     a.href = URL.createObjectURL(new Blob([csv], { type: 'text/csv;charset=utf-8' }));
     a.download = '帳號名單範本.csv'; a.click();
@@ -823,17 +861,19 @@ async function importUsers(file) {
     const pick = (o, keys) => { for (const k of keys) if (o[k] !== undefined && String(o[k]).trim() !== '') return String(o[k]).trim(); return ''; };
     const rows = raw.map((o) => ({
       account: pick(o, ['帳號', '學號', '員工代號', 'account']), name: pick(o, ['姓名', 'name']),
-      roles: pick(o, ['角色', 'roles']) || '實習生', className: pick(o, ['班級', 'className'])
+      roles: pick(o, ['角色', 'roles']) || '實習生', className: pick(o, ['班級', 'className']),
+      email: pick(o, ['信箱', '電子郵件', 'Email', 'email', 'E-mail', 'e-mail', 'Mail'])
     })).filter((x) => x.account || x.name);
-    if (!rows.length) { toast('檔案裡沒有讀到名單，請確認第一列是「帳號、姓名、角色、班級」'); return; }
+    if (!rows.length) { toast('檔案裡沒有讀到名單，請確認第一列是「帳號、姓名、角色、班級、信箱」'); return; }
     const exists = new Set(state.admin.users.map((u) => u.account));
     const dup = rows.filter((x) => exists.has(x.account)).length;
     openModal(`
       <h2>匯入帳號名單</h2>
       <p class="note">從「${esc(file.name)}」讀到 ${rows.length} 筆，其中 ${rows.length - dup} 筆是新帳號${dup ? `、${dup} 筆帳號已經存在` : ''}。以下是前 10 筆：</p>
-      <div class="table-wrap"><table><thead><tr><th>帳號</th><th>姓名</th><th>角色</th><th>班級</th><th></th></tr></thead>
-      <tbody>${rows.slice(0, 10).map((x) => `<tr><td>${esc(x.account)}</td><td>${esc(x.name)}</td><td>${esc(x.roles)}</td><td>${esc(x.className)}</td><td>${exists.has(x.account) ? '<span class="flag f-warn">已存在</span>' : '<span class="flag f-ok">新帳號</span>'}</td></tr>`).join('')}</tbody></table></div>
-      ${dup ? '<label class="inline-check" style="margin-top:12px"><input type="checkbox" id="impUpd"> 已存在的帳號，用名單更新姓名、角色、班級（不勾則略過，密碼都不會變）</label>' : ''}
+      <div class="table-wrap"><table><thead><tr><th>帳號</th><th>姓名</th><th>角色</th><th>班級</th><th>信箱</th><th></th></tr></thead>
+      <tbody>${rows.slice(0, 10).map((x) => `<tr><td>${esc(x.account)}</td><td>${esc(x.name)}</td><td>${esc(x.roles)}</td><td>${esc(x.className)}</td><td>${esc(x.email) || '<span class="muted">未填</span>'}</td><td>${exists.has(x.account) ? '<span class="flag f-warn">已存在</span>' : '<span class="flag f-ok">新帳號</span>'}</td></tr>`).join('')}</tbody></table></div>
+      ${dup ? '<label class="inline-check" style="margin-top:12px"><input type="checkbox" id="impUpd"> 已存在的帳號，用名單更新姓名、角色、班級與信箱（信箱沒填的保留原本的；不勾則略過，密碼都不會變）</label>' : ''}
+      ${rows.some((x) => !x.email) ? `<p class="note" style="margin-top:12px">有 ${rows.filter((x) => !x.email).length} 筆沒有填信箱，這些人忘記密碼時無法自己重設，需要由管理者協助。</p>` : ''}
       <p class="note" style="margin-top:12px">新帳號的密碼預設和帳號相同，例如帳號 S1150001 的密碼就是 S1150001。實習生和藥師登入後會看到建議改密碼的提醒；老師和管理者第一次登入必須先改。</p>
       <div class="err" id="impErr" style="white-space:pre-line"></div>
       <div class="modal-actions"><button class="btn btn-line" id="impCancel">取消</button><button class="btn" id="impSave">確認匯入</button></div>`);
@@ -859,6 +899,7 @@ function editUser(account) {
     <h2>${account ? '編輯帳號' : '新增帳號'}</h2>
     <div class="field"><label>帳號（員工編號或學號）</label><input class="input" id="uAcc" value="${esc(u.account)}" ${account ? 'disabled' : ''}></div>
     <div class="field"><label>姓名</label><input class="input" id="uName" value="${esc(u.name)}"></div>
+    <div class="field"><label>信箱（忘記密碼時，重設連結會寄到這裡）</label><input class="input" id="uEmail" type="email" value="${esc(u.email || '')}" placeholder="例：name@example.com"></div>
     <div class="field"><label>角色（可複選）</label><div class="checks">
       ${ROLES.map((r) => `<label><input type="checkbox" name="uRole" value="${r}" ${u.roles.includes(r) ? 'checked' : ''}>${r}</label>`).join('')}
     </div></div>
@@ -891,7 +932,7 @@ function editUser(account) {
   };
   $('#uSave').onclick = async () => {
     const user = {
-      account: account || $('#uAcc').value.trim(), name: $('#uName').value.trim(),
+      account: account || $('#uAcc').value.trim(), name: $('#uName').value.trim(), email: $('#uEmail').value.trim(),
       roles: [...document.querySelectorAll('input[name=uRole]:checked')].map((x) => x.value),
       className: $('#uClass').value, status: document.querySelector('input[name=uStatus]:checked').value,
       editClasses: [...document.querySelectorAll('input[name=uEdit]:checked')].map((x) => x.value),
@@ -1980,16 +2021,6 @@ function qrPending() {
 function qrClear() { try { sessionStorage.removeItem('qrTicket'); sessionStorage.removeItem('qrError'); } catch (e) { /* 忽略 */ } }
 function qrError() { try { return sessionStorage.getItem('qrError'); } catch (e) { return null; } }
 
-async function resumeLogin() {
-  const t = keep('remember');
-  if (!t) return false;
-  try {
-    const res = await api('resume', { remember: t }, true);
-    state.token = res.token; state.user = res.user; store('token', res.token);
-    return true;
-  } catch (e) { keep('remember', null); return false; }
-}
-
 function afterLogin() {
   if (qrPending() || qrError()) renderQrPunch();
   else loadPortal();
@@ -2122,6 +2153,9 @@ async function renderKiosk(key) {
   }
   $('#brandHome').onclick = () => { if (state.user && !new URLSearchParams(location.search).get('kiosk')) loadPortal(); };
   const params = new URLSearchParams(location.search);
+  try { localStorage.removeItem('remember'); } catch (e) { /* 舊版「記住登入」留下的資料，一律清掉 */ }
+  // 忘記密碼信件裡的重設連結
+  if (params.get('reset')) { const t = params.get('reset'); history.replaceState(null, '', pageBase()); renderReset(t); return; }
   // 打卡站畫面：不用登入
   if (params.get('kiosk')) { renderKiosk(params.get('kiosk')); return; }
   // 學生掃了打卡 QR Code：先在 60 秒內向後台換成 5 分鐘的打卡憑證，再請學生登入
@@ -2142,10 +2176,6 @@ async function renderKiosk(key) {
       if (res.user.forceChange) { renderLogin(); showChangePassword(true); return; }
       afterLogin(); return;
     } catch (e) { state.token = null; store('token', null); }
-  }
-  if (await resumeLogin()) {
-    if (state.user.forceChange) { renderLogin(); showChangePassword(true); return; }
-    afterLogin(); return;
   }
   renderLogin();
 })();
